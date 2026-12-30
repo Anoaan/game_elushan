@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2FA4FF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FFD026' stroke='%231E2749' stroke-width='4'/%3E%3Cpath d='M32 12l6.2 12.6 13.8 2-10 9.7 2.4 13.7L32 43.5 19.6 50l2.4-13.7-10-9.7 13.8-2z' fill='%23FFF7C2' stroke='%231E2749' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <title>Elushan Arena — Duel Jagoan Cilik</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- Live Fullscreen Game Canvas (runs animated attract mode behind menus too!) -->
+    <canvas id="gameCanvas" aria-label="Arena pertarungan Elushan Arena"></canvas>
+
+    <!-- Radial Flash / KO FX layer -->
+    <div id="koFlash" class="ko-flash" aria-hidden="true"></div>
+
+    <!-- Corner Utility Buttons (persistent on menu/select) -->
+    <div id="menuUtilities" class="corner-utils">
+      <button id="btnFullscreen" class="icon-pill" title="Layar Penuh & Miring" aria-label="Layar Penuh">
+        <span class="icon-svg" id="fsIcon"></span>
+      </button>
+      <button id="btnSound" class="icon-pill" title="Suara" aria-label="Suara">
+        <span class="icon-svg" id="soundIcon"></span>
+      </button>
+      <button id="btnMusic" class="icon-pill" title="Musik" aria-label="Musik">
+        <span class="icon-svg" id="musicIcon"></span>
+      </button>
+      <button id="btnAlbum" class="icon-pill icon-pill-gold" title="Album Stiker" aria-label="Album Stiker">
+        <span class="icon-svg" id="trophyIcon"></span>
+        <span id="totalStarsBadge" class="star-count-pill">0</span>
+      </button>
+    </div>
+
+    <!-- ==================== SCREEN 1: TITLE ==================== -->
+    <section id="screenTitle" class="screen screen-title active" aria-label="Menu Utama">
+      <div class="title-stack">
+        <div class="logo-wrap">
+          <div class="logo-crown" aria-hidden="true">
+            <svg viewBox="0 0 80 48" width="68" height="40">
+              <path d="M8 38 L4 14 L24 25 L40 6 L56 25 L76 14 L72 38 Z" fill="url(#crownGrad)" stroke="#5A2D0C" stroke-width="4" stroke-linejoin="round"/>
+              <circle cx="4" cy="12" r="4.5" fill="#FFF4B8" stroke="#5A2D0C" stroke-width="3"/>
+              <circle cx="40" cy="6" r="5" fill="#FF5E7E" stroke="#5A2D0C" stroke-width="3"/>
+              <circle cx="76" cy="12" r="4.5" fill="#FFF4B8" stroke="#5A2D0C" stroke-width="3"/>
+              <rect x="8" y="34" width="64" height="8" rx="4" fill="#F59E0B" stroke="#5A2D0C" stroke-width="3.5"/>
+              <defs>
+                <linearGradient id="crownGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FFF07C"/>
+                  <stop offset="55%" stop-color="#FFD026"/>
+                  <stop offset="100%" stop-color="#F59E0B"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <h1 class="game-logo">
+            <span class="logo-main">ELUSHAN</span>
+            <span class="logo-sub">ARENA</span>
+          </h1>
+          <div class="logo-tagline">Duel Jagoan Cilik</div>
+        </div>
+
+        <!-- Mode Toggle -->
+        <div class="mode-toggle" role="group" aria-label="Mode Permainan">
+          <button id="mode1P" class="mode-btn active" data-mode="1p">
+            <span class="mode-emoji">🤖</span>
+            <span>1 Pemain</span>
+          </button>
+          <button id="mode2P" class="mode-btn" data-mode="2p">
+            <span class="mode-emoji">👫</span>
+            <span>Berdua</span>
+          </button>
+        </div>
+
+        <!-- Difficulty Selector (1P only) -->
+        <div id="difficultyBar" class="difficulty-bar" role="group" aria-label="Tingkat Kesulitan">
+          <button class="diff-btn" data-diff="santai">⭐ Santai</button>
+          <button class="diff-btn active" data-diff="ceria">⭐⭐ Ceria</button>
+          <button class="diff-btn" data-diff="jagoan">⭐⭐⭐ Jagoan</button>
+        </div>
+
+        <!-- Main Play Button -->
+        <button id="btnPlay" class="btn-candy btn-play pulse-gentle">
+          <span class="btn-gloss"></span>
+          <span class="btn-label">▶ MAIN!</span>
+        </button>
+
+        <!-- Small helper trigger -->
+        <button id="btnControlsInfo" class="btn-ghost-pill">🎮 Cara Main</button>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 2: CHARACTER & ARENA SELECT ==================== -->
+    <section id="screenSelect" class="screen screen-select" aria-label="Pilih Jagoan dan Arena">
+      <div class="select-panel">
+        <div class="select-topbar">
+          <button id="btnSelectBack" class="btn-round-back" aria-label="Kembali">◀</button>
+          <h2 class="select-title">PILIH JAGOANMU!</h2>
+          <div id="selectModeBadge" class="mode-badge">1P vs CPU</div>
+        </div>
+
+        <!-- Live VS Showcase -->
+        <div class="vs-showcase">
+          <div id="slotP1" class="fighter-slot slot-p1 active-slot" data-slot="p1" role="button" tabindex="0" aria-label="Slot Pemain 1">
+            <div class="slot-badge badge-p1">P1</div>
+            <canvas id="previewP1" class="preview-canvas" width="220" height="200"></canvas>
+            <div class="slot-name" id="nameP1">REX-O</div>
+            <div class="slot-skill" id="skillP1">Meteor Pelangi</div>
+          </div>
+
+          <div class="vs-emblem" aria-hidden="true">VS</div>
+
+          <div id="slotP2" class="fighter-slot slot-p2" data-slot="p2" role="button" tabindex="0" aria-label="Slot Pemain 2 atau Komputer">
+            <div class="slot-badge badge-p2" id="badgeP2">CPU</div>
+            <canvas id="previewP2" class="preview-canvas" width="220" height="200"></canvas>
+            <div class="slot-name" id="nameP2">VOLT-9</div>
+            <div class="slot-skill" id="skillP2">Lompatan Petir</div>
+          </div>
+        </div>
+
+        <!-- Pick Slot Hint -->
+        <div class="slot-hint" id="slotHint">Ketuk kartu untuk memilih Jagoan P1</div>
+
+        <!-- 4 Fighter Cards -->
+        <div id="fighterGrid" class="fighter-grid" role="list"></div>
+
+        <!-- 3 Arena Thumbnails -->
+        <div class="arena-row">
+          <div class="arena-label">ARENA:</div>
+          <div id="stageGrid" class="stage-grid"></div>
+        </div>
+
+        <!-- Start Battle Button -->
+        <div class="select-cta">
+          <button id="btnStartBattle" class="btn-candy btn-battle">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">⚡ BERTARUNG!</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: BATTLE HUD ==================== -->
+    <section id="screenBattle" class="screen screen-battle" aria-label="Pertarungan">
+      <div class="battle-hud">
+        <!-- P1 Bar -->
+        <div class="hud-fighter hud-left">
+          <div class="hud-avatar avatar-p1">
+            <img id="hudAvatarP1" src="" alt="" />
+            <span class="hud-tag tag-p1">P1</span>
+          </div>
+          <div class="hud-bars">
+            <div class="hud-name-row">
+              <span id="hudNameP1" class="hud-name">REX-O</span>
+              <span id="hudHpTextP1" class="hud-hp-num">100</span>
+            </div>
+            <div class="hp-track">
+              <div id="hudHpTrailP1" class="hp-trail"></div>
+              <div id="hudHpFillP1" class="hp-fill hp-fill-p1"></div>
+              <div class="bar-gloss"></div>
+            </div>
+            <div class="super-row">
+              <span class="super-star-icon">★</span>
+              <div class="super-track">
+                <div id="hudSuperP1" class="super-fill"></div>
+                <div class="bar-gloss"></div>
+              </div>
+              <span id="hudSuperReadyP1" class="super-ready-tag">SUPER!</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center Clock & Controls -->
+        <div class="hud-center">
+          <div class="timer-badge">
+            <span id="hudTimer">99</span>
+          </div>
+          <div class="hud-mini-btns">
+            <button id="btnPause" class="mini-icon-btn" aria-label="Jeda">⏸</button>
+            <button id="btnBattleMute" class="mini-icon-btn" aria-label="Suara">🔊</button>
+            <button id="btnToggleTouch" class="mini-icon-btn" aria-label="Tombol Sentuh" title="Tampilkan/Sembunyikan Tombol Sentuh">🎮</button>
+          </div>
+        </div>
+
+        <!-- P2 / CPU Bar -->
+        <div class="hud-fighter hud-right">
+          <div class="hud-bars">
+            <div class="hud-name-row hud-name-right">
+              <span id="hudHpTextP2" class="hud-hp-num">100</span>
+              <span id="hudNameP2" class="hud-name">VOLT-9</span>
+            </div>
+            <div class="hp-track hp-track-right">
+              <div id="hudHpTrailP2" class="hp-trail"></div>
+              <div id="hudHpFillP2" class="hp-fill hp-fill-p2"></div>
+              <div class="bar-gloss"></div>
+            </div>
+            <div class="super-row super-row-right">
+              <span id="hudSuperReadyP2" class="super-ready-tag">SUPER!</span>
+              <div class="super-track super-track-right">
+                <div id="hudSuperP2" class="super-fill"></div>
+                <div class="bar-gloss"></div>
+              </div>
+              <span class="super-star-icon">★</span>
+            </div>
+          </div>
+          <div class="hud-avatar avatar-p2">
+            <img id="hudAvatarP2" src="" alt="" />
+            <span id="hudTagP2" class="hud-tag tag-p2">CPU</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Big Center Countdown / KO Callout -->
+      <div id="calloutBanner" class="callout-banner" aria-live="polite"></div>
+
+      <!-- Compact Desktop Key Hints -->
+      <div id="keyHints" class="key-hints">
+        <div class="key-hint-group hint-p1">
+          <span class="kh-badge">P1</span>
+          <kbd>A</kbd><kbd>D</kbd> Gerak
+          <kbd>W</kbd> Lompat
+          <kbd>Spasi</kbd> Pukul
+          <kbd>E</kbd> Super
+        </div>
+        <div id="keyHintP2" class="key-hint-group hint-p2">
+          <span class="kh-badge kh-p2">P2</span>
+          <kbd>←</kbd><kbd>→</kbd> Gerak
+          <kbd>↑</kbd> Lompat
+          <kbd>L</kbd> Pukul
+          <kbd>K</kbd> Super
+        </div>
+      </div>
+
+      <!-- Kid-Friendly Big Touch Arcade Controls -->
+      <div id="touchControls" class="touch-controls">
+        <div class="touch-cluster touch-left">
+          <button class="touch-btn touch-move" data-action="left" aria-label="Mundur / Kiri">
+            <svg viewBox="0 0 24 24" width="34" height="34"><path d="M15.5 5 L8 12 L15.5 19" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="touch-lbl touch-lbl-dark">KIRI</span>
+          </button>
+          <button class="touch-btn touch-move" data-action="right" aria-label="Maju / Kanan">
+            <svg viewBox="0 0 24 24" width="34" height="34"><path d="M8.5 5 L16 12 L8.5 19" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="touch-lbl touch-lbl-dark">KANAN</span>
+          </button>
+        </div>
+        <div class="touch-cluster touch-right">
+          <button class="touch-btn touch-super" id="touchSuperBtn" data-action="super" aria-label="Jurus Super">
+            <span class="touch-emoji">🌟</span>
+            <span class="touch-lbl">SUPER</span>
+          </button>
+          <button class="touch-btn touch-jump" data-action="jump" aria-label="Lompat">
+            <svg viewBox="0 0 24 24" width="32" height="32"><path d="M12 19 V6 M6 11 L12 5 L18 11" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="touch-lbl">LOMPAT</span>
+          </button>
+          <button class="touch-btn touch-attack" data-action="attack" aria-label="Pukul">
+            <span class="touch-emoji">💥</span>
+            <span class="touch-lbl">PUKUL</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODAL: VICTORY / RESULT ==================== -->
+    <div id="modalResult" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <div class="modal-card result-card">
+        <div class="result-crown" id="resultCrown">👑</div>
+        <h2 id="resultTitle" class="result-title">HEBAT!</h2>
+        <div id="resultSubtitle" class="result-subtitle">REX-O MENANG!</div>
+        <div class="result-winner-preview">
+          <canvas id="resultCanvas" width="240" height="190"></canvas>
+        </div>
+        <div class="result-stars" id="resultStars"></div>
+        <div id="resultUnlock" class="result-unlock hidden"></div>
+        <div class="result-actions">
+          <button id="btnRematch" class="btn-candy btn-battle btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">🔄 MAIN LAGI</span>
+          </button>
+          <button id="btnChangeHero" class="btn-candy btn-blue btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">🎭 GANTI</span>
+          </button>
+          <button id="btnResultHome" class="btn-candy btn-coral btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">🏠 MENU</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: PAUSE ==================== -->
+    <div id="modalPause" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Permainan Dijeda">
+      <div class="modal-card compact-card">
+        <h2 class="modal-title">⏸ ISTIRAHAT</h2>
+        <div class="pause-actions">
+          <button id="btnResume" class="btn-candy btn-play btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">▶ LANJUT</span>
+          </button>
+          <button id="btnPauseRestart" class="btn-candy btn-blue btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">🔄 ULANGI</span>
+          </button>
+          <button id="btnPauseSelect" class="btn-candy btn-purple btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">🎭 GANTI JAGOAN</span>
+          </button>
+          <button id="btnPauseHome" class="btn-candy btn-coral btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">🏠 MENU</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: STICKER ALBUM ==================== -->
+    <div id="modalAlbum" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Album Stiker">
+      <div class="modal-card album-card">
+        <div class="modal-header-row">
+          <h2 class="modal-title">🏆 ALBUM STIKER</h2>
+          <button class="modal-close" data-close="modalAlbum" aria-label="Tutup">✕</button>
+        </div>
+        <div class="album-summary">
+          <span>⭐ Bintang: <strong id="albumStars">0</strong></span>
+          <span>🏅 Menang: <strong id="albumWins">0</strong></span>
+        </div>
+        <div id="stickerGrid" class="sticker-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: CONTROLS HELP ==================== -->
+    <div id="modalControls" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Cara Bermain">
+      <div class="modal-card compact-card help-card">
+        <div class="modal-header-row">
+          <h2 class="modal-title">🎮 CARA MAIN</h2>
+          <button class="modal-close" data-close="modalControls" aria-label="Tutup">✕</button>
+        </div>
+        <div class="help-grid">
+          <div class="help-box help-p1">
+            <h3>Pemain 1 (Kiri)</h3>
+            <p><kbd>A</kbd> <kbd>D</kbd> Jalan Kiri / Kanan</p>
+            <p><kbd>W</kbd> Lompat</p>
+            <p><kbd>Spasi</kbd> / <kbd>F</kbd> Pukul</p>
+            <p><kbd>E</kbd> Jurus Super (saat ★ penuh)</p>
+          </div>
+          <div class="help-box help-p2">
+            <h3>Pemain 2 (Kanan)</h3>
+            <p><kbd>←</kbd> <kbd>→</kbd> Jalan Kiri / Kanan</p>
+            <p><kbd>↑</kbd> Lompat</p>
+            <p><kbd>L</kbd> / <kbd>Enter</kbd> Pukul</p>
+            <p><kbd>K</kbd> Jurus Super (saat ★ penuh)</p>
+          </div>
+        </div>
+        <div class="help-tip">
+          💡 <strong>Di HP / Tablet:</strong> pakai tombol warna-warni besar di layar! Ambil balon ❤️ untuk isi tenaga dan ⭐ untuk Jurus Super cepat!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
