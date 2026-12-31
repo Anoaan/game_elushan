@@ -7,7 +7,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FFD026' stroke='%231E2749' stroke-width='4'/%3E%3Cpath d='M32 12l6.2 12.6 13.8 2-10 9.7 2.4 13.7L32 43.5 19.6 50l2.4-13.7-10-9.7 13.8-2z' fill='%23FFF7C2' stroke='%231E2749' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta name="apple-mobile-web-app-title" content="Elushan Arena" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <link rel="icon" type="image/png" href="assets/icon-192.png" />
   <title>Elushan Arena — Duel Jagoan Cilik</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -91,8 +94,11 @@
           <span class="btn-label">▶ MAIN!</span>
         </button>
 
-        <!-- Small helper trigger -->
-        <button id="btnControlsInfo" class="btn-ghost-pill">🎮 Cara Main</button>
+        <!-- Small helper triggers -->
+        <div class="title-sub-actions">
+          <button id="btnControlsInfo" class="btn-ghost-pill">🎮 Cara Main</button>
+          <button id="btnInstallApp" class="btn-ghost-pill btn-install-pill hidden">📲 Pasang App</button>
+        </div>
       </div>
     </section>
 
@@ -110,8 +116,8 @@
           <div id="slotP1" class="fighter-slot slot-p1 active-slot" data-slot="p1" role="button" tabindex="0" aria-label="Slot Pemain 1">
             <div class="slot-badge badge-p1">P1</div>
             <canvas id="previewP1" class="preview-canvas" width="220" height="200"></canvas>
-            <div class="slot-name" id="nameP1">REX-O</div>
-            <div class="slot-skill" id="skillP1">Meteor Pelangi</div>
+            <div class="slot-name" id="nameP1">KAI</div>
+            <div class="slot-skill" id="skillP1">★ Ombak Api</div>
           </div>
 
           <div class="vs-emblem" aria-hidden="true">VS</div>
@@ -119,8 +125,8 @@
           <div id="slotP2" class="fighter-slot slot-p2" data-slot="p2" role="button" tabindex="0" aria-label="Slot Pemain 2 atau Komputer">
             <div class="slot-badge badge-p2" id="badgeP2">CPU</div>
             <canvas id="previewP2" class="preview-canvas" width="220" height="200"></canvas>
-            <div class="slot-name" id="nameP2">VOLT-9</div>
-            <div class="slot-skill" id="skillP2">Lompatan Petir</div>
+            <div class="slot-name" id="nameP2">ZED</div>
+            <div class="slot-skill" id="skillP2">★ Badai Petir</div>
           </div>
         </div>
 
@@ -157,8 +163,12 @@
           </div>
           <div class="hud-bars">
             <div class="hud-name-row">
-              <span id="hudNameP1" class="hud-name">REX-O</span>
-              <span id="hudHpTextP1" class="hud-hp-num">100</span>
+              <span id="hudNameP1" class="hud-name">KAI</span>
+              <div id="hudRoundsP1" class="round-pips" aria-label="Kemenangan ronde P1">
+                <span class="round-pip"></span>
+                <span class="round-pip"></span>
+              </div>
+              <span id="hudHpTextP1" class="hud-hp-num">200</span>
             </div>
             <div class="hp-track">
               <div id="hudHpTrailP1" class="hp-trail"></div>
@@ -192,8 +202,12 @@
         <div class="hud-fighter hud-right">
           <div class="hud-bars">
             <div class="hud-name-row hud-name-right">
-              <span id="hudHpTextP2" class="hud-hp-num">100</span>
-              <span id="hudNameP2" class="hud-name">VOLT-9</span>
+              <span id="hudHpTextP2" class="hud-hp-num">200</span>
+              <div id="hudRoundsP2" class="round-pips" aria-label="Kemenangan ronde P2">
+                <span class="round-pip"></span>
+                <span class="round-pip"></span>
+              </div>
+              <span id="hudNameP2" class="hud-name">ZED</span>
             </div>
             <div class="hp-track hp-track-right">
               <div id="hudHpTrailP2" class="hp-trail"></div>
@@ -225,42 +239,74 @@
           <span class="kh-badge">P1</span>
           <kbd>A</kbd><kbd>D</kbd> Gerak
           <kbd>W</kbd> Lompat
-          <kbd>Spasi</kbd> Pukul
-          <kbd>E</kbd> Super
+          <kbd>Spasi</kbd> Pukul (3x Kombo)
+          <kbd>U</kbd> S1
+          <kbd>I</kbd> S2
+          <kbd>O</kbd> S3
         </div>
         <div id="keyHintP2" class="key-hint-group hint-p2">
           <span class="kh-badge kh-p2">P2</span>
           <kbd>←</kbd><kbd>→</kbd> Gerak
           <kbd>↑</kbd> Lompat
           <kbd>L</kbd> Pukul
-          <kbd>K</kbd> Super
+          <kbd>7</kbd> S1
+          <kbd>8</kbd> S2
+          <kbd>K</kbd> S3
         </div>
       </div>
 
-      <!-- Kid-Friendly Big Touch Arcade Controls -->
+      <!-- Mobile Legends-style Analog Joystick + Curved Skill Arc -->
       <div id="touchControls" class="touch-controls">
-        <div class="touch-cluster touch-left">
-          <button class="touch-btn touch-move" data-action="left" aria-label="Mundur / Kiri">
-            <svg viewBox="0 0 24 24" width="34" height="34"><path d="M15.5 5 L8 12 L15.5 19" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="touch-lbl touch-lbl-dark">KIRI</span>
-          </button>
-          <button class="touch-btn touch-move" data-action="right" aria-label="Maju / Kanan">
-            <svg viewBox="0 0 24 24" width="34" height="34"><path d="M8.5 5 L16 12 L8.5 19" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="touch-lbl touch-lbl-dark">KANAN</span>
-          </button>
+        <!-- Left: Analog Joystick (Drag Left/Right to Move, Drag Up to Jump!) -->
+        <div class="ml-joystick-zone" id="mlJoystick" aria-label="Analog Arah">
+          <div class="ml-joy-base">
+            <span class="ml-joy-arrow ml-arrow-left" id="joyArrLeft">◀</span>
+            <span class="ml-joy-arrow ml-arrow-right" id="joyArrRight">▶</span>
+            <span class="ml-joy-arrow ml-arrow-up" id="joyArrUp">▲</span>
+            <div class="ml-joy-inner-ring"></div>
+            <div class="ml-joy-knob" id="mlJoyKnob">
+              <div class="ml-joy-knob-shine"></div>
+            </div>
+          </div>
         </div>
-        <div class="touch-cluster touch-right">
-          <button class="touch-btn touch-super" id="touchSuperBtn" data-action="super" aria-label="Jurus Super">
-            <span class="touch-emoji">🌟</span>
-            <span class="touch-lbl">SUPER</span>
-          </button>
-          <button class="touch-btn touch-jump" data-action="jump" aria-label="Lompat">
-            <svg viewBox="0 0 24 24" width="32" height="32"><path d="M12 19 V6 M6 11 L12 5 L18 11" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+
+        <!-- Right: Mobile Legends Curved Skill Arc -->
+        <div class="ml-skill-arc">
+          <button class="touch-btn ml-jump-btn" data-action="jump" aria-label="Lompat">
+            <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 19 V6 M6 11 L12 5 L18 11" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="touch-lbl">LOMPAT</span>
           </button>
-          <button class="touch-btn touch-attack" data-action="attack" aria-label="Pukul">
-            <span class="touch-emoji">💥</span>
-            <span class="touch-lbl">PUKUL</span>
+
+          <button class="touch-btn ml-skill-btn ml-s1" id="touchS1Btn" data-action="skill1" aria-label="Skill 1">
+            <span class="ml-cd-ring" id="touchS1Ring"></span>
+            <span class="ml-skill-core">
+              <span class="touch-emoji" id="touchS1Icon">👊</span>
+              <span class="touch-lbl">S1</span>
+            </span>
+            <span class="cd-overlay" id="touchS1Cd"></span>
+          </button>
+
+          <button class="touch-btn ml-skill-btn ml-s2" id="touchS2Btn" data-action="skill2" aria-label="Skill 2">
+            <span class="ml-cd-ring" id="touchS2Ring"></span>
+            <span class="ml-skill-core">
+              <span class="touch-emoji" id="touchS2Icon">🔥</span>
+              <span class="touch-lbl">S2</span>
+            </span>
+            <span class="cd-overlay" id="touchS2Cd"></span>
+          </button>
+
+          <button class="touch-btn ml-skill-btn ml-s3" id="touchSuperBtn" data-action="super" aria-label="Skill 3 Ultimate">
+            <span class="ml-cd-ring ml-s3-ring" id="touchS3Ring"></span>
+            <span class="ml-skill-core ml-s3-core">
+              <span class="touch-emoji" id="touchS3Icon">🌟</span>
+              <span class="touch-lbl">S3</span>
+            </span>
+          </button>
+
+          <button class="touch-btn ml-attack-btn" data-action="attack" aria-label="Pukul Kombo">
+            <span class="ml-atk-ring"></span>
+            <span class="touch-emoji ml-atk-icon">💥</span>
+            <span class="touch-lbl ml-atk-lbl">PUKUL</span>
           </button>
         </div>
       </div>
@@ -346,15 +392,18 @@
             <h3>Pemain 1 (Kiri)</h3>
             <p><kbd>A</kbd> <kbd>D</kbd> Jalan Kiri / Kanan</p>
             <p><kbd>W</kbd> Lompat</p>
-            <p><kbd>Spasi</kbd> / <kbd>F</kbd> Pukul</p>
-            <p><kbd>E</kbd> Jurus Super (saat ★ penuh)</p>
+            <p><kbd>Spasi</kbd> / <kbd>J</kbd> Pukul (3× Kombo!)</p>
+            <p><kbd>U</kbd> / <kbd>1</kbd> Skill 1 (Serangan Maju)</p>
+            <p><kbd>I</kbd> / <kbd>2</kbd> Skill 2 (Tendangan Atas)</p>
+            <p><kbd>O</kbd> / <kbd>E</kbd> / <kbd>3</kbd> Skill 3 Ultimate (saat ★ penuh)</p>
           </div>
           <div class="help-box help-p2">
             <h3>Pemain 2 (Kanan)</h3>
             <p><kbd>←</kbd> <kbd>→</kbd> Jalan Kiri / Kanan</p>
             <p><kbd>↑</kbd> Lompat</p>
-            <p><kbd>L</kbd> / <kbd>Enter</kbd> Pukul</p>
-            <p><kbd>K</kbd> Jurus Super (saat ★ penuh)</p>
+            <p><kbd>L</kbd> / <kbd>Enter</kbd> Pukul (3× Kombo!)</p>
+            <p><kbd>7</kbd> Skill 1 · <kbd>8</kbd> Skill 2</p>
+            <p><kbd>K</kbd> / <kbd>9</kbd> Skill 3 Ultimate</p>
           </div>
         </div>
         <div class="help-tip">

@@ -38,12 +38,12 @@
     screen: 'title', // title | select | battle
     isTwoPlayer: false,
     diffId: 'ceria',
-    p1Id: 'rexo',
-    p2Id: 'volt9',
+    p1Id: 'kai',
+    p2Id: 'zed',
     stageId: 'dino',
     pickingSlot: 'p1', // p1 | p2
     touchVisible: window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window,
-    winnerId: 'rexo',
+    winnerId: 'kai',
     save: loadSave()
   };
 
@@ -71,6 +71,7 @@
     difficultyBar: document.getElementById('difficultyBar'),
     btnPlay: document.getElementById('btnPlay'),
     btnControlsInfo: document.getElementById('btnControlsInfo'),
+    btnInstallApp: document.getElementById('btnInstallApp'),
 
     btnSelectBack: document.getElementById('btnSelectBack'),
     selectModeBadge: document.getElementById('selectModeBadge'),
@@ -93,6 +94,8 @@
     hudNameP1: document.getElementById('hudNameP1'),
     hudNameP2: document.getElementById('hudNameP2'),
     hudTagP2: document.getElementById('hudTagP2'),
+    hudRoundsP1: document.getElementById('hudRoundsP1'),
+    hudRoundsP2: document.getElementById('hudRoundsP2'),
     hudHpTextP1: document.getElementById('hudHpTextP1'),
     hudHpTextP2: document.getElementById('hudHpTextP2'),
     hudHpFillP1: document.getElementById('hudHpFillP1'),
@@ -111,6 +114,21 @@
     keyHints: document.getElementById('keyHints'),
     keyHintP2: document.getElementById('keyHintP2'),
     touchControls: document.getElementById('touchControls'),
+    mlJoystick: document.getElementById('mlJoystick'),
+    mlJoyKnob: document.getElementById('mlJoyKnob'),
+    joyArrLeft: document.getElementById('joyArrLeft'),
+    joyArrRight: document.getElementById('joyArrRight'),
+    joyArrUp: document.getElementById('joyArrUp'),
+    touchS1Btn: document.getElementById('touchS1Btn'),
+    touchS2Btn: document.getElementById('touchS2Btn'),
+    touchS1Icon: document.getElementById('touchS1Icon'),
+    touchS2Icon: document.getElementById('touchS2Icon'),
+    touchS3Icon: document.getElementById('touchS3Icon'),
+    touchS1Ring: document.getElementById('touchS1Ring'),
+    touchS2Ring: document.getElementById('touchS2Ring'),
+    touchS3Ring: document.getElementById('touchS3Ring'),
+    touchS1Cd: document.getElementById('touchS1Cd'),
+    touchS2Cd: document.getElementById('touchS2Cd'),
     touchSuperBtn: document.getElementById('touchSuperBtn'),
 
     modalResult: document.getElementById('modalResult'),
@@ -309,13 +327,19 @@
     el.hudNameP1.textContent = p1.name;
     el.hudNameP2.textContent = p2.name;
     el.hudTagP2.textContent = state.isTwoPlayer ? 'P2' : 'CPU';
+    el.touchS1Icon.textContent = p1.skills.s1.icon;
+    el.touchS2Icon.textContent = p1.skills.s2.icon;
+    el.touchS3Icon.textContent = p1.skills.s3.icon;
 
     el.hudHpFillP1.style.width = '100%';
     el.hudHpFillP2.style.width = '100%';
     el.hudHpTrailP1.style.width = '100%';
     el.hudHpTrailP2.style.width = '100%';
+    el.hudHpTextP1.textContent = engine.maxFighterHp;
+    el.hudHpTextP2.textContent = engine.maxFighterHp;
     el.hudHpFillP1.classList.remove('low-hp');
     el.hudHpFillP2.classList.remove('low-hp');
+    updateRoundPips(0, 0);
 
     setScreen('battle');
     engine.startMatch({
@@ -327,18 +351,32 @@
     });
   }
 
+  function updateRoundPips(p1Wins, p2Wins) {
+    Array.from(el.hudRoundsP1.children).forEach((pip, i) => {
+      pip.classList.toggle('won', i < p1Wins);
+    });
+    Array.from(el.hudRoundsP2.children).forEach((pip, i) => {
+      pip.classList.toggle('won', i < p2Wins);
+    });
+  }
+
   function updateBattleHud(snap) {
     el.hudTimer.textContent = snap.timer;
     el.hudHpTextP1.textContent = snap.p1Hp;
     el.hudHpTextP2.textContent = snap.p2Hp;
 
-    el.hudHpFillP1.style.width = `${snap.p1Hp}%`;
-    el.hudHpFillP2.style.width = `${snap.p2Hp}%`;
-    el.hudHpTrailP1.style.width = `${snap.p1Hp}%`;
-    el.hudHpTrailP2.style.width = `${snap.p2Hp}%`;
+    const pct1 = snap.p1HpPct ?? snap.p1Hp;
+    const pct2 = snap.p2HpPct ?? snap.p2Hp;
 
-    el.hudHpFillP1.classList.toggle('low-hp', snap.p1Hp <= 25);
-    el.hudHpFillP2.classList.toggle('low-hp', snap.p2Hp <= 25);
+    el.hudHpFillP1.style.width = `${pct1}%`;
+    el.hudHpFillP2.style.width = `${pct2}%`;
+    el.hudHpTrailP1.style.width = `${pct1}%`;
+    el.hudHpTrailP2.style.width = `${pct2}%`;
+
+    el.hudHpFillP1.classList.toggle('low-hp', pct1 <= 25);
+    el.hudHpFillP2.classList.toggle('low-hp', pct2 <= 25);
+
+    updateRoundPips(snap.p1Wins || 0, snap.p2Wins || 0);
 
     el.hudSuperP1.style.width = `${snap.p1Super}%`;
     el.hudSuperP2.style.width = `${snap.p2Super}%`;
@@ -349,6 +387,26 @@
     el.hudSuperReadyP1.classList.toggle('show', r1);
     el.hudSuperReadyP2.classList.toggle('show', r2);
     el.touchSuperBtn.classList.toggle('ready', r1);
+
+    // Mobile Legends radial conic-gradient cooldown & charge rings!
+    const c1 = snap.p1S1Cd || 0;
+    const c2 = snap.p1S2Cd || 0;
+    const m1 = snap.p1S1Max || 2.2;
+    const m2 = snap.p1S2Max || 4.0;
+    const deg1 = Math.round(Math.max(0, Math.min(1, 1 - c1 / m1)) * 360);
+    const deg2 = Math.round(Math.max(0, Math.min(1, 1 - c2 / m2)) * 360);
+    const deg3 = Math.round(Math.max(0, Math.min(1, (snap.p1Super || 0) / 100)) * 360);
+
+    el.touchS1Ring.style.background = `conic-gradient(#38bdf8 ${deg1}deg, rgba(15, 23, 42, 0.62) 0deg)`;
+    el.touchS2Ring.style.background = `conic-gradient(#f472b6 ${deg2}deg, rgba(15, 23, 42, 0.62) 0deg)`;
+    el.touchS3Ring.style.background = `conic-gradient(#facc15 ${deg3}deg, rgba(15, 23, 42, 0.62) 0deg)`;
+
+    el.touchS1Btn.classList.toggle('cooling', c1 > 0);
+    el.touchS2Btn.classList.toggle('cooling', c2 > 0);
+    el.touchS1Cd.classList.toggle('show', c1 > 0);
+    el.touchS2Cd.classList.toggle('show', c2 > 0);
+    if (c1 > 0) el.touchS1Cd.textContent = c1.toFixed(1);
+    if (c2 > 0) el.touchS2Cd.textContent = c2.toFixed(1);
   }
 
   function unlockSticker(id, newlyUnlocked) {
@@ -517,6 +575,39 @@
     openModal(el.modalControls);
   });
 
+  // PWA Service Worker & One-Tap Install App prompt (Android/Chrome + iOS helper)
+  let deferredInstallPrompt = null;
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    el.btnInstallApp.classList.remove('hidden');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    el.btnInstallApp.classList.add('hidden');
+  });
+
+  el.btnInstallApp.addEventListener('click', async () => {
+    SOUND.play('click');
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      try {
+        await deferredInstallPrompt.userChoice;
+      } catch {
+        // ignore
+      }
+      deferredInstallPrompt = null;
+      el.btnInstallApp.classList.add('hidden');
+    }
+  });
+
   document.querySelectorAll('[data-close]').forEach((btn) => {
     btn.addEventListener('click', () => {
       SOUND.play('click');
@@ -639,19 +730,25 @@
       p1.right = pressedKeys.has('KeyD') || touchState.right;
       p1.jump = pressedKeys.has('KeyW') || touchState.jump;
       p1.attack = pressedKeys.has('Space') || pressedKeys.has('KeyF') || pressedKeys.has('KeyJ') || touchState.attack;
-      p1.super = pressedKeys.has('KeyE') || pressedKeys.has('KeyG') || touchState.super;
+      p1.skill1 = pressedKeys.has('KeyU') || pressedKeys.has('Digit1') || touchState.skill1;
+      p1.skill2 = pressedKeys.has('KeyI') || pressedKeys.has('Digit2') || touchState.skill2;
+      p1.super = pressedKeys.has('KeyO') || pressedKeys.has('KeyE') || pressedKeys.has('KeyG') || pressedKeys.has('Digit3') || touchState.super;
 
       p2.left = pressedKeys.has('ArrowLeft');
       p2.right = pressedKeys.has('ArrowRight');
       p2.jump = pressedKeys.has('ArrowUp');
       p2.attack = pressedKeys.has('KeyL') || pressedKeys.has('Enter') || pressedKeys.has('Slash');
-      p2.super = pressedKeys.has('KeyK') || pressedKeys.has('ShiftRight') || pressedKeys.has('Period');
+      p2.skill1 = pressedKeys.has('Digit7') || pressedKeys.has('Numpad1');
+      p2.skill2 = pressedKeys.has('Digit8') || pressedKeys.has('Numpad2');
+      p2.super = pressedKeys.has('KeyK') || pressedKeys.has('Digit9') || pressedKeys.has('Numpad3') || pressedKeys.has('ShiftRight') || pressedKeys.has('Period');
     } else {
       p1.left = pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') || touchState.left;
       p1.right = pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') || touchState.right;
       p1.jump = pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') || touchState.jump;
       p1.attack = pressedKeys.has('Space') || pressedKeys.has('KeyF') || pressedKeys.has('KeyJ') || pressedKeys.has('Enter') || touchState.attack;
-      p1.super = pressedKeys.has('KeyE') || pressedKeys.has('KeyG') || pressedKeys.has('KeyK') || touchState.super;
+      p1.skill1 = pressedKeys.has('KeyU') || pressedKeys.has('Digit1') || pressedKeys.has('KeyZ') || touchState.skill1;
+      p1.skill2 = pressedKeys.has('KeyI') || pressedKeys.has('Digit2') || pressedKeys.has('KeyX') || touchState.skill2;
+      p1.super = pressedKeys.has('KeyO') || pressedKeys.has('KeyE') || pressedKeys.has('KeyG') || pressedKeys.has('KeyK') || pressedKeys.has('Digit3') || pressedKeys.has('KeyC') || touchState.super;
     }
   }
 
@@ -681,24 +778,107 @@
 
   window.addEventListener('blur', () => {
     pressedKeys.clear();
+    jumpBtnHeld = false;
     Object.keys(touchState).forEach((k) => { touchState[k] = false; });
-    syncKeyboardToEngine();
+    resetJoystick();
   });
 
-  // ==================== TOUCH CONTROLS ====================
-  const touchState = { left: false, right: false, jump: false, attack: false, super: false };
+  // ==================== TOUCH CONTROLS (Mobile Legends Analog + Curved Arc) ====================
+  const touchState = { left: false, right: false, jump: false, attack: false, skill1: false, skill2: false, super: false };
+  const joyState = { pointerId: null, centerX: 0, centerY: 0, maxR: 40, upHeld: false };
+
+  function resetJoystick() {
+    joyState.pointerId = null;
+    joyState.upHeld = false;
+    touchState.left = false;
+    touchState.right = false;
+    if (!jumpBtnHeld) touchState.jump = false;
+    el.mlJoyKnob.classList.remove('dragging');
+    el.mlJoyKnob.style.transform = 'translate(0px, 0px)';
+    el.joyArrLeft.classList.remove('lit');
+    el.joyArrRight.classList.remove('lit');
+    el.joyArrUp.classList.remove('lit');
+    syncKeyboardToEngine();
+  }
+
+  function updateJoystickFromPoint(clientX, clientY) {
+    const dx = clientX - joyState.centerX;
+    const dy = clientY - joyState.centerY;
+    const dist = Math.hypot(dx, dy);
+    const maxR = joyState.maxR;
+    const clamped = Math.min(dist, maxR);
+    const ang = Math.atan2(dy, dx);
+    const kx = dist > 0 ? Math.cos(ang) * clamped : 0;
+    const ky = dist > 0 ? Math.sin(ang) * clamped : 0;
+
+    el.mlJoyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+
+    const dead = 11;
+    const goLeft = dx < -dead;
+    const goRight = dx > dead;
+    const goUp = dy < -24 && Math.abs(dy) >= Math.abs(dx) * 0.55;
+
+    touchState.left = goLeft;
+    touchState.right = goRight;
+    joyState.upHeld = goUp;
+    touchState.jump = goUp || jumpBtnHeld;
+
+    el.joyArrLeft.classList.toggle('lit', goLeft);
+    el.joyArrRight.classList.toggle('lit', goRight);
+    el.joyArrUp.classList.toggle('lit', goUp);
+    syncKeyboardToEngine();
+  }
+
+  let jumpBtnHeld = false;
+
+  el.mlJoystick.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    SOUND.unlock();
+    if (joyState.pointerId !== null) return;
+    const rect = el.mlJoystick.getBoundingClientRect();
+    joyState.pointerId = e.pointerId;
+    joyState.centerX = rect.left + rect.width / 2;
+    joyState.centerY = rect.top + rect.height / 2;
+    joyState.maxR = Math.max(32, Math.min(44, rect.width * 0.28));
+    el.mlJoyKnob.classList.add('dragging');
+    try { el.mlJoystick.setPointerCapture(e.pointerId); } catch {}
+    updateJoystickFromPoint(e.clientX, e.clientY);
+  });
+
+  el.mlJoystick.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== joyState.pointerId) return;
+    e.preventDefault();
+    updateJoystickFromPoint(e.clientX, e.clientY);
+  });
+
+  const endJoy = (e) => {
+    if (e.pointerId !== joyState.pointerId) return;
+    e.preventDefault();
+    resetJoystick();
+  };
+  el.mlJoystick.addEventListener('pointerup', endJoy);
+  el.mlJoystick.addEventListener('pointercancel', endJoy);
+  el.mlJoystick.addEventListener('lostpointercapture', endJoy);
+
   document.querySelectorAll('.touch-btn').forEach((btn) => {
     const action = btn.dataset.action;
+    if (!action) return;
     const press = (e) => {
       e.preventDefault();
       SOUND.unlock();
+      if (action === 'jump') jumpBtnHeld = true;
       touchState[action] = true;
       btn.classList.add('pressed');
       syncKeyboardToEngine();
     };
     const release = (e) => {
       e.preventDefault();
-      touchState[action] = false;
+      if (action === 'jump') {
+        jumpBtnHeld = false;
+        touchState.jump = joyState.upHeld;
+      } else {
+        touchState[action] = false;
+      }
       btn.classList.remove('pressed');
       syncKeyboardToEngine();
     };

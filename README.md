@@ -1,30 +1,17 @@
 # Elushan Arena — Duel Jagoan Cilik
 
-Game pertarungan 1v1 kartun ramah anak (usia 4–5 tahun) dengan visual cerah, efek suara ceria, kontrol sederhana, dan siap langsung di-deploy ke **GitHub Pages**.
+Game pertarungan 1v1 ala **Tekken ramah anak** dengan karakter pendekar manusia bergaya kartun/anime premium, **3× Kombo Pukulan**, **Skill 1 / Skill 2 / Skill 3 Ultimate**, **Best of 3 (200 HP)**, efek suara arcade lantang, dan siap langsung di-deploy ke **GitHub Pages**.
 
-## Fitur Utama
-- **4 Jagoan Lucu & Unik**:
-  - **REX-O** (Dino Pemberani) — Jurus Super: *Meteor Pelangi*
-  - **VOLT-9** (Robot Ceria) — Jurus Super: *Lompatan Petir*
-  - **KIKO** (Kucing Ninja) — Jurus Super: *Badai Bintang*
-  - **PYRO** (Naga Api Mini) — Jurus Super: *Api Pelangi*
-- **3 Arena Ilustrasi**: Lembah Dino, Kota Mainan, dan Dojo Awan.
-- **Mode 1 Pemain (vs CPU: Santai / Ceria / Jagoan)** dan **Mode 2 Pemain (Berdua)**.
-- **Ramah Anak & Anti Frustrasi**:
-  - Tanpa kekerasan realistis (efek bintang, komik *BONK/ZAP/ROAR*, pusing lucu, konfeti).
-  - Balon bonus ❤️ (isi tenaga) dan ⭐ (isi penuh Jurus Super).
-  - Tetap dapat bintang semangat saat kalah!
-- **Album Stiker** tersimpan otomatis di `localStorage` browser.
-- **Responsive HP / Tablet / Laptop**: Dilengkapi tombol sentuh arcade besar untuk layar sentuh.
-- **Web Audio API**: Efek suara kartun dan musik ceria otomatis tanpa file MP3 tambahan.
+## Karakter Jagoan
+- **KAI** (*Karate Api*) — S1: *Dash Tinju* · S2: *Tendangan Naga* · S3: *Ombak Api*
+- **ZED** (*Tinju Petir*) — S1: *Kilat Maju* · S2: *Tinju Guntur* · S3: *Badai Petir*
+- **HANA** (*Ninja Angin*) — S1: *Tendang Kilat* · S2: *Putar Sakura* · S3: *Bintang Badai*
+- **BIMA** (*Pendekar Emas*) — S1: *Tabrak Bahu* · S2: *Hentak Bumi* · S3: *Meteor Emas*
 
-## Kontrol Keyboard
-- **Pemain 1 (Kiri)**: `A`/`D` gerak, `W` lompat, `Spasi`/`F` pukul, `E` Jurus Super  
-  *(Di mode 1 Pemain, tombol Panah juga bisa dipakai!)*
-- **Pemain 2 (Kanan)**: `←`/`→` gerak, `↑` lompat, `L`/`Enter` pukul, `K` Jurus Super
-
-## Cara Deploy ke GitHub Pages
-1. Upload/push seluruh isi folder ini ke repository GitHub Anda.
-2. Buka **Settings → Pages**.
-3. Pada bagian **Build and deployment**, pilih **Source: Deploy from a branch**, lalu pilih branch `main` dan folder `/ (root)`.
-4. Simpan, tunggu beberapa saat, lalu game siap dimainkan langsung dari link GitHub Pages!
+## Kontrol
+- **HP / Tablet (Landscape):**
+  - Kiri bawah: `◀ KIRI` & `▶ KANAN`
+  - Kanan bawah: **`PUKUL`** (3× Kombo), **`LOMPAT`**, **`S1`**, **`S2`**, dan **`S3`** (menyala saat ★ penuh)
+- **Keyboard Laptop/PC:**
+  - **Pemain 1:** `A`/`D` gerak, `W` lompat, `Spasi`/`J` pukul, `U`/`1` S1, `I`/`2` S2, `O`/`E`/`3` S3 Ultimate
+  - **Pemain 2:** `←`/`→` gerak, `↑` lompat, `L`/`Enter` pukul, `7` S1, `8` S2, `K`/`9` S3 Ultimate

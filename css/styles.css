@@ -421,6 +421,25 @@ html, body {
   background: rgba(24, 34, 72, 0.74);
 }
 
+.title-sub-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-install-pill {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #542800;
+  border-color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.btn-install-pill:hover {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+}
+
 .pulse-gentle {
   animation: pulseBtn 2.1s ease-in-out infinite;
 }
@@ -823,9 +842,50 @@ html, body {
 
 .hud-name-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 0 4px;
+}
+
+.round-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: auto;
+}
+
+.hud-name-right .round-pips {
+  margin-right: 0;
+  margin-left: auto;
+}
+
+.round-pip {
+  width: clamp(15px, 2.2vw, 21px);
+  height: clamp(15px, 2.2vw, 21px);
+  border-radius: 50%;
+  border: 2.5px solid var(--ink);
+  background: rgba(30, 39, 73, 0.45);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35);
+  position: relative;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease;
+}
+
+.round-pip.won {
+  background: linear-gradient(180deg, #fff59d 0%, #facc15 55%, #f59e0b 100%);
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.9), 0 2px 0 var(--ink);
+  transform: scale(1.14);
+}
+
+.round-pip.won::after {
+  content: '★';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  color: #78350f;
+  line-height: 1;
 }
 
 .hud-name {
@@ -1090,13 +1150,13 @@ kbd {
   box-shadow: 0 2px 0 var(--ink);
 }
 
-/* Touch Controls */
+/* Mobile Legends-style Analog Joystick + Curved Skill Arc */
 .touch-controls {
   display: none;
   width: 100%;
   justify-content: space-between;
   align-items: flex-end;
-  padding: 0 max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: 0 max(18px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
   pointer-events: none;
   touch-action: none;
   z-index: 10;
@@ -1106,18 +1166,105 @@ kbd {
   display: flex;
 }
 
-.touch-cluster {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
+/* Left Analog Joystick */
+.ml-joystick-zone {
+  position: relative;
+  width: 152px;
+  height: 152px;
+  display: grid;
+  place-items: center;
   pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+
+.ml-joy-base {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0.56) 72%, rgba(56, 189, 248, 0.35) 100%);
+  border: 3.5px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 0 18px rgba(56, 189, 248, 0.25);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+}
+
+.ml-joy-inner-ring {
+  position: absolute;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+
+.ml-joy-arrow {
+  position: absolute;
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.55);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  transition: color 0.1s ease, transform 0.1s ease;
+}
+
+.ml-arrow-left { left: 11px; top: 50%; transform: translateY(-50%); }
+.ml-arrow-right { right: 11px; top: 50%; transform: translateY(-50%); }
+.ml-arrow-up { top: 8px; left: 50%; transform: translateX(-50%); }
+
+.ml-joy-arrow.lit {
+  color: #FFE047;
+  text-shadow: 0 0 10px rgba(255, 224, 71, 0.95);
+  transform: translateY(-50%) scale(1.28);
+}
+
+.ml-arrow-up.lit {
+  transform: translateX(-50%) scale(1.28);
+}
+
+.ml-joy-knob {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #93c5fd 38%, #2563eb 78%, #1e3a8a 100%);
+  border: 3.5px solid #ffffff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 2px 6px rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
+}
+
+.ml-joy-knob.dragging {
+  transition: none;
+  box-shadow: 0 0 18px rgba(125, 211, 252, 0.95), 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+.ml-joy-knob-shine {
+  position: absolute;
+  top: 7px;
+  left: 12px;
+  width: 24px;
+  height: 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.62);
+  transform: rotate(-16deg);
+}
+
+/* Right: Mobile Legends Curved Skill Arc */
+.ml-skill-arc {
+  position: relative;
+  width: 248px;
+  height: 194px;
+  pointer-events: none;
+  touch-action: none;
 }
 
 .touch-btn {
-  width: clamp(66px, 14vw, 84px);
-  height: clamp(66px, 14vw, 84px);
+  position: absolute;
   border-radius: 50%;
-  border: 4px solid var(--ink);
+  border: 3.5px solid var(--ink);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1125,45 +1272,160 @@ kbd {
   gap: 1px;
   color: #fff;
   font-family: var(--font-display);
-  box-shadow: 0 6px 0 var(--ink), 0 10px 20px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 5px 0 var(--ink), 0 10px 20px rgba(0, 0, 0, 0.32);
   cursor: pointer;
+  pointer-events: auto;
   touch-action: none;
+  padding: 0;
   transition: transform 0.08s ease;
 }
 
 .touch-btn:active, .touch-btn.pressed {
-  transform: translateY(4px) scale(0.95);
-  box-shadow: 0 2px 0 var(--ink);
+  transform: scale(0.91);
+  box-shadow: 0 2px 0 var(--ink), 0 0 16px rgba(255, 255, 255, 0.7);
 }
 
-.touch-move {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(203, 224, 255, 0.94) 100%);
-  color: var(--ink);
+/* Main PUKUL anchor (bottom right) */
+.ml-attack-btn {
+  right: 4px;
+  bottom: 4px;
+  width: 92px;
+  height: 92px;
+  border: 4px solid #fff7c2;
+  background: radial-gradient(circle at 32% 28%, #ff9ab0 0%, #ff4d6d 55%, #be123c 100%);
+  box-shadow: 0 0 0 3.5px var(--ink), 0 6px 0 var(--ink), 0 10px 24px rgba(190, 18, 60, 0.5);
 }
 
-.touch-jump {
-  background: linear-gradient(180deg, #7fd1ff 0%, #2298ff 100%);
+.ml-atk-ring {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  pointer-events: none;
 }
 
-.touch-attack {
-  width: clamp(74px, 16vw, 96px);
-  height: clamp(74px, 16vw, 96px);
-  background: linear-gradient(180deg, #ff9ab0 0%, #ff4d6d 100%);
+.ml-atk-icon {
+  font-size: 2rem;
+  line-height: 1;
 }
 
-.touch-super {
-  width: clamp(64px, 13.5vw, 80px);
-  height: clamp(64px, 13.5vw, 80px);
-  background: linear-gradient(180deg, #d8dee9 0%, #94a3b8 100%);
-  opacity: 0.72;
+.ml-atk-lbl {
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
 }
 
-.touch-super.ready {
+/* Satellite Skill Buttons positioned on a quarter-circle arc around PUKUL */
+.ml-skill-btn {
+  width: 62px;
+  height: 62px;
+  padding: 4px;
+  border: none;
+  background: transparent;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.36);
+}
+
+.ml-s1 {
+  right: 112px;
+  bottom: 18px;
+}
+
+.ml-s2 {
+  right: 92px;
+  bottom: 88px;
+}
+
+.ml-s3 {
+  right: 18px;
+  bottom: 118px;
+  width: 68px;
+  height: 68px;
+}
+
+.ml-jump-btn {
+  right: 186px;
+  bottom: 4px;
+  width: 54px;
+  height: 54px;
+  border: 3px solid var(--ink);
+  background: linear-gradient(180deg, #7fd1ff 0%, #0284c7 100%);
+}
+
+/* Radial conic-gradient ring (Mobile Legends cooldown & ultimate charge!) */
+.ml-cd-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2.5px solid var(--ink);
+  background: conic-gradient(#38bdf8 360deg, rgba(15, 23, 42, 0.6) 0deg);
+  pointer-events: none;
+}
+
+.ml-s2 .ml-cd-ring {
+  background: conic-gradient(#f472b6 360deg, rgba(15, 23, 42, 0.6) 0deg);
+}
+
+.ml-s3-ring {
+  background: conic-gradient(#facc15 0deg, rgba(15, 23, 42, 0.62) 0deg);
+}
+
+.ml-skill-core {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  z-index: 1;
+}
+
+.ml-s1 .ml-skill-core {
+  background: radial-gradient(circle at 35% 28%, #67e8f9 0%, #0284c7 75%, #075985 100%);
+}
+
+.ml-s2 .ml-skill-core {
+  background: radial-gradient(circle at 35% 28%, #f9a8d4 0%, #db2777 75%, #831843 100%);
+}
+
+.ml-s3-core {
+  background: radial-gradient(circle at 35% 28%, #cbd5e1 0%, #475569 78%, #1e293b 100%);
+}
+
+.ml-skill-btn.cooling .ml-skill-core {
+  filter: grayscale(0.75) brightness(0.68);
+}
+
+.cd-overlay {
+  position: absolute;
+  inset: 4px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 23, 42, 0.56);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 50%;
+}
+
+.cd-overlay.show {
   opacity: 1;
-  background: linear-gradient(180deg, #fff59d 0%, #facc15 55%, #f59e0b 100%);
+}
+
+.ml-s3.ready .ml-s3-core {
+  background: radial-gradient(circle at 35% 28%, #fff7b8 0%, #facc15 55%, #d97706 100%);
   color: #542800;
-  box-shadow: 0 0 0 5px rgba(255, 232, 82, 0.65), 0 6px 0 var(--ink);
-  animation: pulseBtn 0.85s ease-in-out infinite;
+}
+
+.ml-s3.ready {
+  box-shadow: 0 0 0 5px rgba(255, 232, 82, 0.72), 0 0 24px rgba(250, 204, 21, 0.95);
+  animation: pulseBtn 0.8s ease-in-out infinite;
 }
 
 .touch-emoji {
@@ -1573,23 +1835,55 @@ kbd {
     font-size: 1.35rem;
   }
   .touch-controls {
-    padding: 0 max(18px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    padding: 0 max(16px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
-  .touch-btn {
-    width: 66px;
-    height: 66px;
-    border-width: 3.5px;
+  .ml-joystick-zone {
+    width: 132px;
+    height: 132px;
   }
-  .touch-attack {
-    width: 78px;
-    height: 78px;
+  .ml-joy-base {
+    width: 120px;
+    height: 120px;
   }
-  .touch-super {
+  .ml-joy-inner-ring {
+    width: 72px;
+    height: 72px;
+  }
+  .ml-joy-knob {
+    width: 52px;
+    height: 52px;
+  }
+  .ml-skill-arc {
+    width: 222px;
+    height: 174px;
+  }
+  .ml-attack-btn {
+    width: 82px;
+    height: 82px;
+  }
+  .ml-skill-btn {
+    width: 56px;
+    height: 56px;
+  }
+  .ml-s1 {
+    right: 98px;
+    bottom: 16px;
+  }
+  .ml-s2 {
+    right: 80px;
+    bottom: 78px;
+  }
+  .ml-s3 {
+    right: 16px;
+    bottom: 106px;
     width: 62px;
     height: 62px;
   }
-  .touch-cluster {
-    gap: 10px;
+  .ml-jump-btn {
+    right: 164px;
+    bottom: 4px;
+    width: 48px;
+    height: 48px;
   }
   .key-hints {
     display: none !important;

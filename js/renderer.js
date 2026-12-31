@@ -1,4 +1,4 @@
-// Rich cel-shaded Canvas 2D fighter renderer, stage painter, projectiles, and VFX.
+// Rich cel-shaded Canvas 2D renderer for human Tekken-style fighters, stages, projectiles, and VFX.
 window.ElushanRenderer = (function () {
   const imageCache = new Map();
 
@@ -13,7 +13,35 @@ window.ElushanRenderer = (function () {
 
   function preloadAll() {
     window.ELUSHAN_DATA.STAGES.forEach((s) => getImage(s.bgImage));
-    window.ELUSHAN_DATA.FIGHTERS.forEach((f) => getImage(f.portrait));
+    window.ELUSHAN_DATA.FIGHTERS.forEach((f) => {
+      getImage(f.portrait);
+      getImage(f.spriteIdle);
+      getImage(f.spriteAtk);
+    });
+  }
+
+  // Offscreen canvas for crisp silhouette hit-flash without rectangular boxes!
+  const flashCanvas = document.createElement('canvas');
+  const flashCtx = flashCanvas.getContext('2d');
+  function drawTintedSprite(ctx, img, dx, dy, dw, dh, tint = '#FFFFFF', alpha = 0.7) {
+    const tw = Math.max(2, Math.round(dw));
+    const th = Math.max(2, Math.round(dh));
+    if (flashCanvas.width !== tw || flashCanvas.height !== th) {
+      flashCanvas.width = tw;
+      flashCanvas.height = th;
+    }
+    flashCtx.clearRect(0, 0, tw, th);
+    flashCtx.globalCompositeOperation = 'source-over';
+    flashCtx.drawImage(img, 0, 0, tw, th);
+    flashCtx.globalCompositeOperation = 'source-in';
+    flashCtx.fillStyle = tint;
+    flashCtx.fillRect(0, 0, tw, th);
+    flashCtx.globalCompositeOperation = 'source-over';
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(flashCanvas, dx, dy, dw, dh);
+    ctx.restore();
   }
 
   function drawRoundedRect(ctx, x, y, w, h, r) {
@@ -55,7 +83,6 @@ window.ElushanRenderer = (function () {
     const loaded = img && img.complete && img.naturalWidth > 0;
 
     if (loaded) {
-      // Cover fit anchored slightly toward the bottom so the painted arena floor aligns with groundY!
       const imgAspect = img.naturalWidth / img.naturalHeight;
       const viewAspect = w / h;
       let drawW, drawH, drawX, drawY;
@@ -67,13 +94,11 @@ window.ElushanRenderer = (function () {
         drawW = drawH * imgAspect;
       }
       drawX = (w - drawW) / 2;
-      // Gently line up bottom 20% of the image with groundY
       const desiredImgFloor = drawH * 0.805;
       drawY = groundY - desiredImgFloor;
       drawY = Math.min(0, Math.max(h - drawH, drawY));
       ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-      // Subtle atmospheric sheen along the horizon to make fighters POP off the background!
       const haze = ctx.createLinearGradient(0, groundY - 220, 0, groundY + 12);
       haze.addColorStop(0, 'rgba(255, 255, 255, 0)');
       haze.addColorStop(0.85, 'rgba(255, 255, 255, 0.14)');
@@ -81,21 +106,18 @@ window.ElushanRenderer = (function () {
       ctx.fillStyle = haze;
       ctx.fillRect(0, groundY - 220, w, 232);
 
-      // Soft ground strip darkening below feet so contact shadows read richly
       const floorShade = ctx.createLinearGradient(0, groundY - 4, 0, groundY + 34);
-      floorShade.addColorStop(0, 'rgba(20, 28, 56, 0.16)');
+      floorShade.addColorStop(0, 'rgba(20, 28, 56, 0.18)');
       floorShade.addColorStop(1, 'rgba(20, 28, 56, 0)');
       ctx.fillStyle = floorShade;
       ctx.fillRect(0, groundY - 4, w, 38);
     } else {
-      // Premium procedural fallback illustration
       const sky = ctx.createLinearGradient(0, 0, 0, groundY);
       sky.addColorStop(0, stage.skyTop);
       sky.addColorStop(1, stage.skyBottom);
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, w, h);
 
-      // Sunbeams
       ctx.save();
       ctx.translate(w * 0.5, h * 0.16);
       ctx.rotate(time * 0.04);
@@ -111,7 +133,6 @@ window.ElushanRenderer = (function () {
       }
       ctx.restore();
 
-      // Fluffy clouds
       for (let i = 0; i < 5; i++) {
         const cx = ((i * w * 0.28 + time * (10 + i * 3)) % (w + 260)) - 130;
         const cy = 90 + (i % 3) * 58;
@@ -124,9 +145,7 @@ window.ElushanRenderer = (function () {
         ctx.fill();
       }
 
-      // Rolling hills / stylized skyline / dojo silhouette
       if (stage.id === 'dojo') {
-        // Sakura hills + distant pavilion
         ctx.fillStyle = '#F9A8D4';
         ctx.beginPath();
         ctx.moveTo(0, groundY);
@@ -136,7 +155,6 @@ window.ElushanRenderer = (function () {
         ctx.closePath();
         ctx.fill();
 
-        // Cozy pavilion silhouette in center
         const px = w * 0.5;
         ctx.fillStyle = '#7C2D12';
         ctx.fillRect(px - 86, groundY - 165, 172, 165);
@@ -152,7 +170,6 @@ window.ElushanRenderer = (function () {
         ctx.lineWidth = 4;
         ctx.stroke();
 
-        // Side glowing lanterns
         [-140, 140].forEach((ox) => {
           const ly = groundY - 140 + Math.sin(time * 2 + ox) * 4;
           ctx.fillStyle = '#FB7185';
@@ -164,18 +181,8 @@ window.ElushanRenderer = (function () {
           ctx.ellipse(px + ox, ly, 8, 12, 0, 0, Math.PI * 2);
           ctx.fill();
         });
-      } else {
-        ctx.fillStyle = stage.id === 'dino' ? '#58C472' : '#7DD3FC';
-        ctx.beginPath();
-        ctx.moveTo(0, groundY);
-        ctx.quadraticCurveTo(w * 0.22, groundY - 160, w * 0.48, groundY - 80);
-        ctx.quadraticCurveTo(w * 0.78, groundY - 180, w, groundY - 70);
-        ctx.lineTo(w, groundY);
-        ctx.closePath();
-        ctx.fill();
       }
 
-      // Stylized arena floor
       const floorGrad = ctx.createLinearGradient(0, groundY, 0, h);
       floorGrad.addColorStop(0, stage.groundTop);
       floorGrad.addColorStop(1, stage.groundBottom);
@@ -193,70 +200,26 @@ window.ElushanRenderer = (function () {
     }
   }
 
-  function drawEyes(ctx, x, y, mood, eyeColor = '#1E2749', isVisor = false, visorGlow = '#FACC15') {
+  function drawEyes(ctx, x, y, mood, eyeColor = '#1E2749', irisColor = '#2563EB') {
     ctx.save();
-    const offsets = [-11, 13];
+    const offsets = [-9.5, 11.5];
     offsets.forEach((ox, i) => {
       const ex = x + ox;
       const ey = y;
-      if (isVisor) {
-        ctx.strokeStyle = visorGlow;
-        ctx.fillStyle = visorGlow;
-        ctx.lineWidth = 4;
-        ctx.lineCap = 'round';
-        if (mood === 'win' || mood === 'happy') {
-          ctx.beginPath();
-          ctx.arc(ex, ey + 2, 7.5, Math.PI * 1.1, Math.PI * 1.9);
-          ctx.stroke();
-        } else if (mood === 'ko') {
-          ctx.beginPath();
-          ctx.arc(ex, ey, 6, 0, Math.PI * 1.7);
-          ctx.stroke();
-        } else if (mood === 'hit') {
-          ctx.beginPath();
-          ctx.moveTo(ex - 5, ey - 5);
-          ctx.lineTo(ex + 5, ey + 5);
-          ctx.moveTo(ex + 5, ey - 5);
-          ctx.lineTo(ex - 5, ey + 5);
-          ctx.stroke();
-        } else if (mood === 'attack') {
-          ctx.beginPath();
-          ctx.moveTo(ex - 7, ey - 4 + (i === 0 ? 0 : 2));
-          ctx.lineTo(ex + 7, ey - 2 + (i === 0 ? 2 : 0));
-          ctx.lineTo(ex + 5, ey + 6);
-          ctx.lineTo(ex - 5, ey + 6);
-          ctx.closePath();
-          ctx.fill();
-        } else if (mood === 'blink') {
-          ctx.beginPath();
-          ctx.moveTo(ex - 7, ey);
-          ctx.lineTo(ex + 7, ey);
-          ctx.stroke();
-        } else {
-          drawRoundedRect(ctx, ex - 6.5, ey - 7.5, 13, 15, 6);
-          ctx.fill();
-          ctx.fillStyle = '#FFFFFF';
-          ctx.beginPath();
-          ctx.arc(ex - 2, ey - 3, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        return;
-      }
-
       if (mood === 'win' || mood === 'happy') {
         ctx.strokeStyle = eyeColor;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.8;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(ex, ey + 3, 7, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.arc(ex, ey + 3, 6.4, Math.PI * 1.1, Math.PI * 1.9);
         ctx.stroke();
       } else if (mood === 'ko') {
         ctx.strokeStyle = eyeColor;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
-        for (let t = 0; t < 16; t++) {
-          const ang = t * 0.7;
-          const r = t * 0.48;
+        for (let t = 0; t < 15; t++) {
+          const ang = t * 0.72;
+          const r = t * 0.44;
           const px = ex + Math.cos(ang) * r;
           const py = ey + Math.sin(ang) * r;
           if (t === 0) ctx.moveTo(px, py);
@@ -265,7 +228,7 @@ window.ElushanRenderer = (function () {
         ctx.stroke();
       } else if (mood === 'blink') {
         ctx.strokeStyle = eyeColor;
-        ctx.lineWidth = 3.8;
+        ctx.lineWidth = 3.6;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(ex - 6, ey + 1);
@@ -273,7 +236,7 @@ window.ElushanRenderer = (function () {
         ctx.stroke();
       } else if (mood === 'hit') {
         ctx.strokeStyle = eyeColor;
-        ctx.lineWidth = 3.6;
+        ctx.lineWidth = 3.4;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(ex - 5, ey - 5);
@@ -282,119 +245,488 @@ window.ElushanRenderer = (function () {
         ctx.lineTo(ex - 5, ey + 5);
         ctx.stroke();
       } else {
-        // Expressive glossy anime-cartoon eye
         ctx.fillStyle = '#FFFFFF';
         ctx.strokeStyle = eyeColor;
-        ctx.lineWidth = 3.2;
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
-        ctx.ellipse(ex, ey, 8.2, 9.4, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex, ey, 7.2, 8.2, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
+        ctx.fillStyle = irisColor;
+        ctx.beginPath();
+        ctx.ellipse(ex + 1.8, ey + 0.6, 4.4, 5.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.fillStyle = eyeColor;
         ctx.beginPath();
-        ctx.ellipse(ex + 2, ey + 0.5, 5.1, 6.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex + 2.0, ey + 0.8, 2.5, 3.2, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Sparkle highlights
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.arc(ex + 0.2, ey - 2.6, 2.7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(ex + 3.4, ey + 2.8, 1.3, 0, Math.PI * 2);
+        ctx.arc(ex + 0.2, ey - 2.3, 2.3, 0, Math.PI * 2);
         ctx.fill();
 
-        if (mood === 'attack') {
-          // Determined eyebrow
-          ctx.strokeStyle = eyeColor;
-          ctx.lineWidth = 4;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          if (i === 0) {
-            ctx.moveTo(ex - 8, ey - 10);
-            ctx.lineTo(ex + 7, ey - 6);
-          } else {
-            ctx.moveTo(ex - 7, ey - 6);
-            ctx.lineTo(ex + 8, ey - 11);
-          }
-          ctx.stroke();
+        // Determined eyebrows
+        ctx.strokeStyle = eyeColor;
+        ctx.lineWidth = mood === 'attack' ? 4.2 : 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        const drop = mood === 'attack' ? 4.5 : 1.5;
+        if (i === 0) {
+          ctx.moveTo(ex - 7.5, ey - 9.5 - drop * 0.3);
+          ctx.lineTo(ex + 6.5, ey - 7.5 + drop);
+        } else {
+          ctx.moveTo(ex - 6.5, ey - 7.5 + drop);
+          ctx.lineTo(ex + 7.5, ey - 9.5 - drop * 0.3);
         }
+        ctx.stroke();
       }
     });
+    ctx.restore();
+  }
+
+  function drawHairBack(ctx, id, c, time) {
+    ctx.fillStyle = c.hair;
+    ctx.strokeStyle = c.outline;
+    ctx.lineWidth = 3.8;
+    const flutter = Math.sin(time * 10) * 6;
+
+    if (id === 'hana') {
+      // Sleek high ponytail + pink ribbon!
+      ctx.beginPath();
+      ctx.moveTo(-22, -108);
+      ctx.quadraticCurveTo(-56, -124 + flutter, -64, -84 + flutter);
+      ctx.quadraticCurveTo(-48, -68 + flutter * 0.6, -34, -88 + flutter * 0.4);
+      ctx.quadraticCurveTo(-30, -96, -18, -96);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = c.gear;
+      ctx.beginPath();
+      ctx.arc(-25, -108, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (id === 'kai') {
+      // Red martial headband tails
+      ctx.fillStyle = c.gear;
+      ctx.beginPath();
+      ctx.moveTo(-26, -102);
+      ctx.quadraticCurveTo(-52, -110 + flutter, -66, -92 + flutter);
+      ctx.lineTo(-54, -84 + flutter);
+      ctx.quadraticCurveTo(-38, -96 + flutter * 0.4, -22, -94);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (id === 'bima') {
+      // Heroic golden shoulder scarf
+      ctx.fillStyle = c.gear;
+      ctx.beginPath();
+      ctx.moveTo(-18, -72);
+      ctx.quadraticCurveTo(-56, -72 + flutter, -74, -46 + flutter);
+      ctx.lineTo(-60, -34 + flutter);
+      ctx.quadraticCurveTo(-40, -56 + flutter * 0.4, -12, -62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  function drawHairFront(ctx, id, c) {
+    ctx.fillStyle = c.hair;
+    ctx.strokeStyle = c.outline;
+    ctx.lineWidth = 3.8;
+    ctx.lineJoin = 'round';
+
+    ctx.beginPath();
+    if (id === 'kai') {
+      // Classic spiky karate hero hair
+      ctx.moveTo(-30, -96);
+      ctx.lineTo(-34, -118);
+      ctx.lineTo(-16, -112);
+      ctx.lineTo(-8, -134);
+      ctx.lineTo(6, -118);
+      ctx.lineTo(18, -134);
+      ctx.lineTo(24, -114);
+      ctx.lineTo(36, -114);
+      ctx.lineTo(28, -94);
+      ctx.quadraticCurveTo(10, -104, -30, -96);
+    } else if (id === 'zed') {
+      // Sharp electric-blue anime bangs
+      ctx.moveTo(-32, -96);
+      ctx.lineTo(-38, -116);
+      ctx.lineTo(-18, -118);
+      ctx.lineTo(-12, -138);
+      ctx.lineTo(8, -122);
+      ctx.lineTo(28, -130);
+      ctx.lineTo(34, -110);
+      ctx.lineTo(38, -98);
+      ctx.lineTo(22, -98);
+      ctx.lineTo(8, -90);
+      ctx.lineTo(-6, -100);
+      ctx.quadraticCurveTo(-20, -96, -32, -96);
+    } else if (id === 'hana') {
+      // Sleek curved kunoichi bangs
+      ctx.moveTo(-30, -94);
+      ctx.quadraticCurveTo(-36, -124, -4, -126);
+      ctx.quadraticCurveTo(26, -128, 34, -102);
+      ctx.lineTo(26, -92);
+      ctx.quadraticCurveTo(12, -102, 2, -88);
+      ctx.quadraticCurveTo(-12, -102, -30, -94);
+    } else {
+      // BIMA bold golden warrior spikes
+      ctx.moveTo(-32, -96);
+      ctx.lineTo(-42, -114);
+      ctx.lineTo(-22, -120);
+      ctx.lineTo(-18, -140);
+      ctx.lineTo(0, -122);
+      ctx.lineTo(12, -142);
+      ctx.lineTo(24, -120);
+      ctx.lineTo(40, -118);
+      ctx.lineTo(32, -94);
+      ctx.quadraticCurveTo(6, -102, -32, -96);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glossy hair highlight streak
+    ctx.fillStyle = c.hairLight;
+    ctx.beginPath();
+    ctx.ellipse(2, -114, 15, 4.8, -0.14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Headband / Visor
+    if (id === 'kai') {
+      ctx.fillStyle = c.gear;
+      drawRoundedRect(ctx, -30, -104, 62, 11, 5);
+      ctx.fill();
+      ctx.stroke();
+    } else if (id === 'zed') {
+      ctx.fillStyle = '#0F172A';
+      drawRoundedRect(ctx, -29, -106, 60, 10, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = c.accent;
+      ctx.beginPath();
+      ctx.arc(12, -101, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (id === 'hana') {
+      ctx.fillStyle = c.gear;
+      drawRoundedRect(ctx, -29, -104, 60, 9.5, 4.5);
+      ctx.fill();
+      ctx.stroke();
+      drawStar(ctx, 14, -99.5, 6, 2.5, 4, '#FDE047', null);
+    } else if (id === 'bima') {
+      ctx.fillStyle = c.top;
+      drawRoundedRect(ctx, -29, -104, 60, 10, 5);
+      ctx.fill();
+      ctx.stroke();
+      drawStar(ctx, 14, -99, 6.2, 2.7, 5, '#FEF08A', '#78350F', 1.6);
+    }
+  }
+
+  function drawHumanHero(ctx, def, time, walkSwing, moveKind, atkProg, mood) {
+    const c = def.colors;
+    const id = def.id;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = c.outline;
+    ctx.lineWidth = 4;
+
+    const p = Math.sin(Math.min(1, atkProg) * Math.PI);
+    const isKick = moveKind === 'combo3' || moveKind === 'spin';
+    const isUpper = moveKind === 'upper';
+    const isDash = moveKind === 'dash';
+    const isSlam = moveKind === 'slam';
+    const isSuper = moveKind === 'super';
+
+    // Secondary hair/scarf/headband behind body
+    drawHairBack(ctx, id, c, time);
+
+    // Back leg
+    ctx.save();
+    ctx.translate(-9 - walkSwing * 0.7, -30);
+    ctx.rotate(isKick ? -0.35 : -walkSwing * 0.02);
+    ctx.fillStyle = c.pantsShade;
+    drawRoundedRect(ctx, -9, 0, 18, 25, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = c.shoes;
+    drawRoundedRect(ctx, -9, 20, 22, 11, 5.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Back arm
+    ctx.save();
+    ctx.translate(-14, -56);
+    ctx.rotate(moveKind === 'combo1' ? -0.4 : moveKind === 'combo2' ? 0.2 : -0.25);
+    ctx.fillStyle = c.topShade;
+    drawRoundedRect(ctx, -7, -6, 15, 22, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = c.gearDark;
+    ctx.beginPath();
+    ctx.arc(0, 18, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Torso (karate gi / jacket / vest)
+    const bodyGrad = ctx.createLinearGradient(-22, -70, 22, -26);
+    bodyGrad.addColorStop(0, c.top);
+    bodyGrad.addColorStop(1, c.topShade);
+    ctx.fillStyle = bodyGrad;
+    drawRoundedRect(ctx, -20, -68, 40, 42, 13);
+    ctx.fill();
+    ctx.stroke();
+
+    // V-neck collar / chest trim
+    ctx.fillStyle = id === 'kai' ? c.skin : c.accent;
+    ctx.beginPath();
+    ctx.moveTo(-6, -68);
+    ctx.lineTo(10, -68);
+    ctx.lineTo(3, -52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Belt + fluttering tails
+    ctx.fillStyle = c.belt;
+    drawRoundedRect(ctx, -21, -36, 42, 9.5, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(4, -29);
+    ctx.lineTo(16 + Math.sin(time * 8) * 3, -15);
+    ctx.lineTo(8, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Front leg (launches high on Combo 3 / Spin kick!)
+    ctx.save();
+    ctx.translate(9 + walkSwing * 0.7, -30);
+    if (isKick) {
+      ctx.rotate(-1.45 * p - 0.15);
+      ctx.fillStyle = c.pants;
+      drawRoundedRect(ctx, -8, 0, 19, 34 + p * 12, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = c.shoes;
+      drawRoundedRect(ctx, -7, 29 + p * 12, 24, 12, 6);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.rotate(walkSwing * 0.02);
+      ctx.fillStyle = c.pants;
+      drawRoundedRect(ctx, -9, 0, 18, 25, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = c.shoes;
+      drawRoundedRect(ctx, -7, 20, 23, 11, 5.5);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Head!
+    const headGrad = ctx.createRadialGradient(-4, -98, 5, 4, -84, 34);
+    headGrad.addColorStop(0, c.skin);
+    headGrad.addColorStop(1, c.skinShade);
+    ctx.fillStyle = headGrad;
+    drawRoundedRect(ctx, -27, -110, 56, 48, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cheek blush
+    ctx.fillStyle = id === 'hana' ? 'rgba(244, 114, 182, 0.45)' : 'rgba(255, 110, 120, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(-6, -74, 5.5, 3.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(22, -74, 5.5, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Smile / Battle shout
+    ctx.strokeStyle = c.outline;
+    ctx.lineWidth = 3;
+    if (mood === 'attack') {
+      ctx.fillStyle = '#B91C1C';
+      ctx.beginPath();
+      ctx.ellipse(12, -70, 7.5, 6.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(7, -74, 10, 3.5);
+    } else if (mood === 'hit' || mood === 'ko') {
+      ctx.beginPath();
+      ctx.arc(10, -68, 5, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(10, -73, 7.5, 0.2, Math.PI * 0.8);
+      ctx.stroke();
+    }
+
+    // Expressive eyes
+    const iris = id === 'zed' ? '#0284C7' : id === 'hana' ? '#9333EA' : id === 'bima' ? '#D97706' : '#B91C1C';
+    drawEyes(ctx, 8, -84, mood, c.outline, iris);
+
+    // Hair & headband
+    drawHairFront(ctx, id, c);
+
+    // Front striking arm (big bold anime fist!)
+    ctx.save();
+    let armX = 16;
+    let armY = -56;
+    let fistX = 24;
+    let fistY = -44;
+    let fistR = 11.5;
+
+    if (moveKind === 'combo1') {
+      fistX += p * 38;
+      fistY -= p * 4;
+      fistR += p * 3;
+    } else if (moveKind === 'combo2') {
+      fistX += p * 44;
+      fistY -= p * 12;
+      fistR += p * 4.5;
+    } else if (isDash) {
+      fistX += p * 54;
+      fistY -= p * 2;
+      fistR += p * 6;
+    } else if (isUpper) {
+      fistX += 18 + p * 18;
+      fistY -= 26 + p * 48;
+      fistR += p * 5;
+    } else if (isSlam) {
+      fistX += p * 34;
+      fistY += p * 26;
+      fistR += p * 6;
+    } else if (isSuper) {
+      fistX += 38;
+      fistY -= 6;
+      fistR = 16;
+    }
+
+    // Arm sleeve bridge
+    ctx.strokeStyle = c.outline;
+    ctx.lineWidth = 17;
+    ctx.beginPath();
+    ctx.moveTo(armX, armY);
+    ctx.lineTo(fistX, fistY);
+    ctx.stroke();
+    ctx.strokeStyle = c.top;
+    ctx.lineWidth = 9.5;
+    ctx.beginPath();
+    ctx.moveTo(armX, armY);
+    ctx.lineTo(fistX, fistY);
+    ctx.stroke();
+
+    // Glowing martial gauntlet / boxing glove!
+    ctx.fillStyle = c.gear;
+    ctx.strokeStyle = c.outline;
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.arc(fistX, fistY, fistR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.arc(fistX - fistR * 0.28, fistY - fistR * 0.28, fistR * 0.34, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
   function drawFighter(ctx, f, time) {
     const def = f.def;
     const c = def.colors;
+    const ds = f.drawScale || 1;
     const groundY = f.groundY;
     const airHeight = Math.max(0, groundY - f.y);
 
-    // 1. Contact ground shadow
-    const shadowScale = Math.max(0.35, 1 - airHeight / 280);
+    // 1. Contact shadow (stretches wide horizontally when hero lies flat KO'd!)
+    const shadowScale = Math.max(0.35, 1 - airHeight / 340);
+    const isKO = f.state === 'ko';
+    const flatProg = isKO ? Math.min(1, Math.abs(f.koRot || 0) / (Math.PI / 2)) : 0;
     ctx.save();
-    ctx.translate(f.x, groundY + 4);
-    ctx.fillStyle = `rgba(18, 28, 60, ${0.28 * shadowScale})`;
+    ctx.translate(f.x - f.facing * (flatProg * 42 * ds), groundY + 4);
+    ctx.fillStyle = `rgba(18, 28, 60, ${(0.32 + flatProg * 0.08) * shadowScale})`;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 44 * shadowScale, 11 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, (44 + flatProg * 44) * ds * shadowScale, 11 * ds * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
     // 2. Super-ready golden orbiting aura!
     if (f.super >= 100 && f.hp > 0) {
       ctx.save();
-      ctx.translate(f.x, f.y - 54);
-      const auraGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, 68);
-      auraGrad.addColorStop(0, 'rgba(255, 244, 120, 0.34)');
-      auraGrad.addColorStop(0.65, 'rgba(255, 200, 30, 0.14)');
+      ctx.translate(f.x, f.y - 60 * ds);
+      const auraR = 72 * ds;
+      const auraGrad = ctx.createRadialGradient(0, 0, 12 * ds, 0, 0, auraR);
+      auraGrad.addColorStop(0, 'rgba(255, 244, 120, 0.38)');
+      auraGrad.addColorStop(0.6, 'rgba(255, 200, 30, 0.16)');
       auraGrad.addColorStop(1, 'rgba(255, 200, 30, 0)');
       ctx.fillStyle = auraGrad;
       ctx.beginPath();
-      ctx.arc(0, 0, 68 + Math.sin(time * 8) * 5, 0, Math.PI * 2);
+      ctx.arc(0, 0, auraR + Math.sin(time * 8) * 6, 0, Math.PI * 2);
       ctx.fill();
 
       for (let i = 0; i < 4; i++) {
-        const a = time * 3.8 + (i * Math.PI) / 2;
-        const sx = Math.cos(a) * 54;
-        const sy = Math.sin(a) * 26 + Math.sin(time * 6 + i) * 10;
-        drawStar(ctx, sx, sy, 8, 3.6, 4, '#FFF59D', '#B45309', 1.8);
+        const a = time * 4 + (i * Math.PI) / 2;
+        const sx = Math.cos(a) * 52 * ds;
+        const sy = Math.sin(a) * 28 * ds + Math.sin(time * 6 + i) * 9 * ds;
+        drawStar(ctx, sx, sy, 8.5 * ds, 3.8 * ds, 4, '#FFF59D', '#B45309', 1.8);
       }
       ctx.restore();
     }
 
-    // 3. Transform into fighter local space (facing right by default)
+    // 3. Transform into fighter local space
     ctx.save();
     ctx.translate(f.x, f.y);
 
-    // Invulnerability shimmer
     if (f.invulnTimer > 0 && Math.floor(time * 16) % 2 === 0 && f.hp > 0) {
       ctx.globalAlpha = 0.72;
     }
 
-    // Subtle idle / walk / win bounce
-    const isMoving = Math.abs(f.vx) > 20 && f.onGround;
-    const bob = f.state === 'ko'
+    // Subtle alive breathing, walk bounce, and winner hop
+    const isMoving = Math.abs(f.vx) > 25 && f.onGround;
+    const isActingState = f.state === 'attack' || f.state === 'skill' || f.state === 'super';
+    const breathe = Math.sin(time * 4.8 + (f.playerIndex || 0) * 1.4);
+    const breathSX = (isActingState || f.state === 'hurt') ? 1 : (1 - breathe * 0.024);
+    const breathSY = (isActingState || f.state === 'hurt') ? 1 : (1 + breathe * 0.032);
+    const hasRealIdle = !!(getImage(def.spriteIdle) && getImage(def.spriteIdle).complete && getImage(def.spriteIdle).naturalWidth > 0);
+    const useArticulatedGround = hasRealIdle && !isActingState && !isKO && f.state !== 'hurt' && f.state !== 'win' && f.onGround;
+    const bob = isKO
       ? 0
       : f.state === 'win'
-        ? -Math.abs(Math.sin(time * 9)) * 18
-        : isMoving
-          ? -Math.abs(Math.sin(time * 14)) * 9
-          : Math.sin(time * 4.5 + (f.playerIndex || 0)) * 3.2;
-
-    const tilt = f.state === 'ko'
-      ? -0.22
-      : f.state === 'hurt'
-        ? -0.24
-        : f.state === 'attack' || f.state === 'super'
-          ? 0.14
+        ? -Math.abs(Math.sin(time * 9.5)) * 22
+        : useArticulatedGround
+          ? 0
           : isMoving
-            ? 0.08
-            : 0;
+            ? -Math.abs(Math.sin(time * 16)) * 10
+            : breathe * 2.5;
 
-    ctx.scale(f.facing * f.scaleX, f.scaleY);
+    const moveKind = f.moveKind || 'idle';
+    const tilt = typeof f.animRot === 'number'
+      ? f.animRot
+      : (f.state === 'ko' ? -0.32 : f.state === 'hurt' ? -0.24 : isMoving ? 0.12 : 0);
+
+    const offX = (f.animOffsetX || 0) * f.facing;
+    const offY = (f.animOffsetY || 0) + (isKO ? (f.koLiftY || 0) * ds : 0);
+
+    ctx.translate(offX, offY);
+    ctx.scale(f.facing * f.scaleX * breathSX * ds, f.scaleY * breathSY * ds);
     ctx.translate(0, bob);
-    ctx.rotate(tilt);
+    if (isKO) {
+      // Pivot around hip/lower-back so rotating -90° lays them cleanly flush on the floor!
+      ctx.translate(0, -18);
+      ctx.rotate(tilt);
+      ctx.translate(0, 18);
+    } else {
+      ctx.rotate(tilt);
+    }
 
     const mood = f.state === 'ko'
       ? 'ko'
@@ -402,652 +734,198 @@ window.ElushanRenderer = (function () {
         ? 'win'
         : f.state === 'hurt'
           ? 'hit'
-          : f.state === 'attack' || f.state === 'super'
+          : (f.state === 'attack' || f.state === 'skill' || f.state === 'super')
             ? 'attack'
             : (Math.sin(time * 1.9 + (f.playerIndex || 0) * 2.1) > 0.96 ? 'blink' : 'normal');
 
-    const walkSwing = isMoving ? Math.sin(time * 15) * 12 : 0;
-    const atkPunch = f.state === 'attack' ? Math.sin(Math.min(1, f.attackProgress) * Math.PI) : (f.state === 'super' ? 1 : 0);
+    const walkSwing = isMoving ? Math.sin(time * 16) * 14 : 0;
+    const isActing = f.state === 'attack' || f.state === 'skill' || f.state === 'super';
+    const activeMove = isActing ? moveKind : 'idle';
 
-    // Draw specific hero art
-    if (def.id === 'rexo') {
-      drawRexO(ctx, c, time, walkSwing, atkPunch, mood);
-    } else if (def.id === 'volt9') {
-      drawVolt9(ctx, c, time, walkSwing, atkPunch, mood, airHeight > 8);
-    } else if (def.id === 'kiko') {
-      drawKiko(ctx, c, time, walkSwing, atkPunch, mood);
+    // Prefer REAL illustrated full-body transparent PNG sprites!
+    const idleImg = getImage(def.spriteIdle);
+    const atkImg = getImage(def.spriteAtk);
+    const hasIdle = idleImg && idleImg.complete && idleImg.naturalWidth > 0;
+    const hasAtk = atkImg && atkImg.complete && atkImg.naturalWidth > 0;
+
+    if (hasIdle) {
+      const spriteImg = (isActing && hasAtk) ? atkImg : idleImg;
+      const baseH = 152; // crisp local height (scales with f.drawScale ~1.54 => ~234px heroic presence!)
+      const aspect = spriteImg.naturalWidth / spriteImg.naturalHeight;
+      const drawH = baseH * (isActing && hasAtk ? 1.05 : 1.0);
+      const drawW = drawH * aspect;
+      // Nudge attack sprite slightly forward toward target for natural punch reach
+      const lungeX = (isActing && hasAtk) ? drawW * 0.10 : 0;
+      const dx = -drawW * 0.5 + lungeX;
+      const dy = -drawH + 6;
+
+      // Flowing Tekken/Dragon Ball afterimage ghosts during Skill 1 dash, Skill 2, and Combo 3!
+      if (f.state === 'skill' || moveKind === 'combo3') {
+        const ghostCount = moveKind === 'dash' ? 5 : 3;
+        const stepX = moveKind === 'dash' ? 24 : 18;
+        for (let g = ghostCount; g >= 1; g--) {
+          drawTintedSprite(
+            ctx,
+            spriteImg,
+            dx - g * stepX,
+            dy + (moveKind === 'upper' ? g * 20 : moveKind === 'slam' && f.attackProgress > 0.42 ? -g * 22 : 0),
+            drawW,
+            drawH,
+            g % 2 === 0 ? '#FFFFFF' : c.glow,
+            Math.max(0.06, 0.34 - g * 0.055)
+          );
+        }
+      }
+
+      // Dynamic spiraling energy coils on Skill 2 uppercut / spin!
+      if (moveKind === 'upper' || moveKind === 'spin') {
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 2; k++) {
+          ctx.strokeStyle = k === 0 ? c.slash[1] : '#FFFFFF';
+          ctx.lineWidth = k === 0 ? 10 : 5;
+          ctx.beginPath();
+          const phase = time * 18 + k * Math.PI;
+          ctx.ellipse(0, -drawH * (0.35 + k * 0.28), drawW * 0.56, 18, Math.sin(phase) * 0.25, 0, Math.PI * 1.4);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Dramatic golden aura burst behind hero on Skill 3 Ultimate
+      if (f.state === 'super') {
+        drawTintedSprite(ctx, spriteImg, dx - 7, dy - 7, drawW + 14, drawH + 14, '#FFE047', 0.52);
+      }
+
+      // Articulated 3-zone rendering for REAL visible walking/running footsteps & planted idle feet!
+      if (!isActing && !isKO && f.state !== 'hurt' && f.onGround && isMoving) {
+        const sw = spriteImg.naturalWidth;
+        const sh = spriteImg.naturalHeight;
+        const hipRatio = 0.62;
+        const upperH = drawH * 0.68; // slight overlap hides hip seam completely!
+        const legSrcY = sh * hipRatio;
+        const legSrcH = sh - legSrcY;
+        const legDrawH = drawH * (1 - hipRatio);
+        const legDrawY = dy + drawH * hipRatio;
+        const halfSrcW = sw * 0.5;
+        const halfDrawW = drawW * 0.5;
+
+        const phase = f.walkPhase || (time * 16);
+        const swing = Math.sin(phase);
+        const bounceBody = -Math.abs(Math.cos(phase)) * 9;
+
+        // Back / left leg (lifts & swings forward/back!)
+        ctx.save();
+        ctx.translate(dx + halfDrawW * 0.52 + swing * 15, legDrawY - Math.max(0, swing) * 14);
+        ctx.rotate(-swing * 0.34);
+        ctx.drawImage(spriteImg, 0, legSrcY, halfSrcW, legSrcH, -halfDrawW * 0.52, -4, halfDrawW + 3, legDrawH + 4);
+        ctx.restore();
+
+        // Front / right leg (opposite stride phase!)
+        ctx.save();
+        ctx.translate(dx + halfDrawW * 1.48 - swing * 15, legDrawY - Math.max(0, -swing) * 14);
+        ctx.rotate(swing * 0.34);
+        ctx.drawImage(spriteImg, halfSrcW, legSrcY, halfSrcW, legSrcH, -halfDrawW * 0.48, -4, halfDrawW + 3, legDrawH + 4);
+        ctx.restore();
+
+        // Upper body & waist (overlaps hip seam smoothly + rhythmic sway!)
+        ctx.save();
+        ctx.translate(dx + drawW * 0.5, dy + upperH);
+        ctx.rotate(swing * 0.055);
+        ctx.drawImage(spriteImg, 0, 0, sw, sh * 0.68, -drawW * 0.5, -upperH + bounceBody, drawW, upperH);
+        ctx.restore();
+      } else if (!isActing && !isKO && f.state !== 'hurt' && f.state !== 'win' && f.onGround) {
+        // Alive idle: feet stay planted solidly while upper torso/head breathes!
+        const sw = spriteImg.naturalWidth;
+        const sh = spriteImg.naturalHeight;
+        const hipRatio = 0.64;
+        const legDrawY = dy + drawH * hipRatio;
+        const upperH = drawH * 0.69;
+        const breathY = breathe * 3.2;
+
+        ctx.drawImage(spriteImg, 0, sh * hipRatio, sw, sh * (1 - hipRatio), dx, legDrawY, drawW, drawH * (1 - hipRatio));
+        ctx.drawImage(spriteImg, 0, 0, sw, sh * 0.69, dx, dy + breathY, drawW, upperH);
+      } else {
+        ctx.drawImage(spriteImg, dx, dy, drawW, drawH);
+      }
+
+      // Crisp silhouette white impact flash on hit!
+      if (f.hitFlash > 0) {
+        drawTintedSprite(ctx, spriteImg, dx, dy, drawW, drawH, '#FFFFFF', Math.min(0.88, f.hitFlash * 5.2));
+      }
     } else {
-      drawPyro(ctx, c, time, walkSwing, atkPunch, mood);
+      // Fallback vector hero if PNGs are still loading
+      drawHumanHero(ctx, def, time, walkSwing, activeMove, f.attackProgress || 0, mood);
+      if (f.hitFlash > 0) {
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.85, f.hitFlash * 5)})`;
+        ctx.fillRect(-120, -170, 240, 210);
+        ctx.globalCompositeOperation = 'source-over';
+      }
     }
 
-    // White comic hit-flash overlay feel (subtle glowing star burst on body)
-    if (f.hitFlash > 0) {
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.85, f.hitFlash * 5)})`;
-      ctx.fillRect(-120, -160, 240, 200);
-      ctx.globalCompositeOperation = 'source-over';
-    }
-
-    // Slash smear arc during attack!
-    if (f.state === 'attack' && f.attackProgress > 0.14 && f.attackProgress < 0.78) {
-      const p = (f.attackProgress - 0.14) / 0.64;
+    // Dynamic Tekken-style smear arcs per move!
+    if ((f.state === 'attack' || f.state === 'skill') && f.attackProgress > 0.12 && f.attackProgress < 0.85) {
+      const p = (f.attackProgress - 0.12) / 0.73;
       ctx.save();
       ctx.globalAlpha = Math.sin(p * Math.PI);
-      const startA = -1.25 + p * 0.45;
-      const endA = 0.85 + p * 0.35;
       ctx.lineCap = 'round';
-
-      ctx.strokeStyle = c.slash[0];
-      ctx.lineWidth = 22 * (1 - p * 0.4);
-      ctx.beginPath();
-      ctx.arc(30, -52, 66, startA, endA);
-      ctx.stroke();
-
-      ctx.strokeStyle = c.slash[2];
-      ctx.lineWidth = 10 * (1 - p * 0.35);
-      ctx.beginPath();
-      ctx.arc(34, -52, 70, startA + 0.15, endA - 0.08);
-      ctx.stroke();
-
-      drawStar(ctx, 84, -48 + (p - 0.5) * 38, 12, 5, 4, '#FFFFFF', c.slash[1], 2);
+      if (moveKind === 'upper' || moveKind === 'spin') {
+        ctx.strokeStyle = c.slash[1];
+        ctx.lineWidth = 22 * (1 - p * 0.35);
+        ctx.beginPath();
+        ctx.arc(20, -68, 68, 0.7 - p * 0.5, -1.75);
+        ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 10 * (1 - p * 0.3);
+        ctx.beginPath();
+        ctx.arc(24, -68, 72, 0.55 - p * 0.4, -1.65);
+        ctx.stroke();
+      } else if (moveKind === 'dash') {
+        ctx.fillStyle = c.slash[1];
+        ctx.beginPath();
+        ctx.moveTo(-50, -78);
+        ctx.lineTo(86, -52);
+        ctx.lineTo(-50, -24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(10, -52);
+        ctx.lineTo(94, -52);
+        ctx.stroke();
+      } else {
+        const startA = moveKind === 'combo3' ? -1.5 : -1.1;
+        const endA = moveKind === 'combo3' ? 1.1 : 0.78;
+        ctx.strokeStyle = c.slash[0];
+        ctx.lineWidth = (moveKind === 'combo3' ? 24 : 18) * (1 - p * 0.35);
+        ctx.beginPath();
+        ctx.arc(26, -56, moveKind === 'combo3' ? 74 : 62, startA + p * 0.4, endA + p * 0.3);
+        ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 9 * (1 - p * 0.3);
+        ctx.beginPath();
+        ctx.arc(30, -56, moveKind === 'combo3' ? 78 : 66, startA + 0.12 + p * 0.4, endA - 0.08 + p * 0.3);
+        ctx.stroke();
+      }
+      drawStar(ctx, 82, -56 + (p - 0.5) * 42, 12, 5, 4, '#FFFFFF', c.slash[1], 2);
       ctx.restore();
     }
 
     ctx.restore();
 
-    // 4. Orbiting dizzy stars when KO'd (super cute!)
+    // 4. Orbiting dizzy stars positioned right over the FALLEN head when KO'd!
     if (f.state === 'ko') {
+      const headOffsetX = -f.facing * (flatProg * 98 * ds);
+      const headOffsetY = -((1 - flatProg) * 148 + flatProg * 86) * ds;
       ctx.save();
-      ctx.translate(f.x, f.y - 102);
+      ctx.translate(f.x + headOffsetX, f.y + headOffsetY);
       for (let i = 0; i < 3; i++) {
-        const a = time * 4.5 + (i * Math.PI * 2) / 3;
-        drawStar(ctx, Math.cos(a) * 32, Math.sin(a) * 10, 9.5, 4.2, 5, '#FFE047', '#92400E', 2);
+        const a = time * 5.2 + (i * Math.PI * 2) / 3;
+        drawStar(ctx, Math.cos(a) * 34 * ds, Math.sin(a) * 11 * ds, 10.5 * ds, 4.6 * ds, 5, '#FFE047', '#92400E', 2.4);
       }
       ctx.restore();
-    }
-  }
-
-  function drawRexO(ctx, c, time, walkSwing, atkPunch, mood) {
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 4.2;
-
-    // Wagging chunky tail
-    const wag = Math.sin(time * 7) * 6;
-    ctx.save();
-    ctx.fillStyle = c.body;
-    ctx.beginPath();
-    ctx.moveTo(-20, -28);
-    ctx.quadraticCurveTo(-56, -34 + wag, -68, -56 + wag);
-    ctx.quadraticCurveTo(-48, -14 + wag * 0.5, -18, -14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // Golden back spikes
-    const spikes = [
-      { x: -34, y: -56 },
-      { x: -30, y: -74 },
-      { x: -18, y: -92 }
-    ];
-    spikes.forEach((s) => {
-      ctx.fillStyle = c.accent;
-      ctx.beginPath();
-      ctx.moveTo(s.x + 6, s.y - 6);
-      ctx.lineTo(s.x - 10, s.y + 4);
-      ctx.lineTo(s.x + 8, s.y + 12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    });
-
-    // Back leg
-    ctx.fillStyle = c.bodyDark;
-    drawRoundedRect(ctx, -20 - walkSwing * 0.8, -24, 22, 24, 10);
-    ctx.fill();
-    ctx.stroke();
-
-    // Body
-    const bodyGrad = ctx.createLinearGradient(-28, -68, 28, -6);
-    bodyGrad.addColorStop(0, c.bodyLight);
-    bodyGrad.addColorStop(0.55, c.body);
-    bodyGrad.addColorStop(1, c.bodyDark);
-    ctx.fillStyle = bodyGrad;
-    ctx.beginPath();
-    ctx.ellipse(-2, -40, 31, 30, -0.05, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Cream belly
-    ctx.fillStyle = c.belly;
-    ctx.beginPath();
-    ctx.ellipse(12, -36, 17, 21, 0.08, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Front leg
-    ctx.fillStyle = c.body;
-    drawRoundedRect(ctx, 2 + walkSwing * 0.8, -24, 23, 24, 10);
-    ctx.fill();
-    ctx.stroke();
-    // Cute toe shine
-    ctx.fillStyle = c.belly;
-    ctx.beginPath();
-    ctx.arc(21 + walkSwing * 0.8, -6, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Red flowing headband tails
-    const flutter = Math.sin(time * 10) * 6;
-    ctx.fillStyle = c.gear;
-    ctx.beginPath();
-    ctx.moveTo(-26, -88);
-    ctx.quadraticCurveTo(-50, -96 + flutter, -62, -78 + flutter);
-    ctx.lineTo(-48, -72 + flutter);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Big adorable head
-    const headGrad = ctx.createRadialGradient(-6, -98, 6, 4, -84, 46);
-    headGrad.addColorStop(0, c.bodyLight);
-    headGrad.addColorStop(0.65, c.body);
-    headGrad.addColorStop(1, c.bodyDark);
-    ctx.fillStyle = headGrad;
-    drawRoundedRect(ctx, -30, -114, 72, 54, 24);
-    ctx.fill();
-    ctx.stroke();
-
-    // Top glossy pill highlight
-    ctx.fillStyle = 'rgba(255,255,255,0.42)';
-    ctx.beginPath();
-    ctx.ellipse(-6, -104, 15, 5.5, -0.15, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Red headband wrap
-    ctx.fillStyle = c.gear;
-    drawRoundedRect(ctx, -31, -98, 70, 12, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    // Snout smile / roar
-    ctx.fillStyle = c.belly;
-    ctx.beginPath();
-    ctx.ellipse(26, -70, 16, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    if (mood === 'attack') {
-      ctx.fillStyle = '#B91C1C';
-      ctx.ellipse(27, -69, 11, 7.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath();
-      ctx.moveTo(20, -74);
-      ctx.lineTo(24, -67);
-      ctx.lineTo(28, -74);
-      ctx.fill();
-    } else {
-      ctx.arc(24, -72, 10, 0.15, Math.PI * 0.78);
-      ctx.stroke();
-    }
-
-    // Cheek blush
-    ctx.fillStyle = 'rgba(255, 110, 130, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(3, -72, 6.5, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eyes
-    drawEyes(ctx, 10, -82, mood, c.outline);
-
-    // Front stubby arm (punches out with comic stretch!)
-    const reach = atkPunch * 28;
-    ctx.fillStyle = c.body;
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(22 + reach, -44 - atkPunch * 4, 13 + atkPunch * 5, 9.5, -0.15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  function drawVolt9(ctx, c, time, walkSwing, atkPunch, mood, airborne) {
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 4.2;
-
-    // Jetpack flame when jumping / attacking
-    if (airborne || atkPunch > 0.2) {
-      const fLen = 18 + Math.sin(time * 32) * 8;
-      ctx.fillStyle = '#F59E0B';
-      ctx.beginPath();
-      ctx.moveTo(-36, -34);
-      ctx.lineTo(-42, -34 + fLen);
-      ctx.lineTo(-24, -34);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#FEF08A';
-      ctx.beginPath();
-      ctx.moveTo(-34, -34);
-      ctx.lineTo(-37, -34 + fLen * 0.65);
-      ctx.lineTo(-28, -34);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Jetpack pod
-    ctx.fillStyle = '#F59E0B';
-    drawRoundedRect(ctx, -40, -60, 18, 28, 7);
-    ctx.fill();
-    ctx.stroke();
-
-    // Feet
-    ctx.fillStyle = c.bodyDark;
-    drawRoundedRect(ctx, -20 - walkSwing * 0.7, -20, 20, 20, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    // Body armor
-    const bGrad = ctx.createLinearGradient(-26, -64, 28, -14);
-    bGrad.addColorStop(0, c.bodyLight);
-    bGrad.addColorStop(0.55, c.body);
-    bGrad.addColorStop(1, c.bodyDark);
-    ctx.fillStyle = bGrad;
-    drawRoundedRect(ctx, -26, -62, 54, 42, 16);
-    ctx.fill();
-    ctx.stroke();
-
-    // Glowing core badge
-    ctx.fillStyle = '#FFFFFF';
-    drawRoundedRect(ctx, -8, -50, 24, 18, 7);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = c.accent;
-    drawStar(ctx, 4, -41, 7, 3.2, 4, '#FACC15', '#B45309', 1.6);
-
-    // Front foot
-    ctx.fillStyle = c.body;
-    drawRoundedRect(ctx, 4 + walkSwing * 0.7, -20, 21, 20, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    // Bobbing golden antenna
-    const antWob = Math.sin(time * 9) * 4;
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(0, -116);
-    ctx.quadraticCurveTo(antWob, -130, antWob * 1.4, -136);
-    ctx.stroke();
-    drawStar(ctx, antWob * 1.4, -140, 10, 4.6, 5, '#FACC15', c.outline, 2.6);
-
-    // Side ear headphones
-    ctx.fillStyle = '#FACC15';
-    ctx.beginPath();
-    ctx.arc(-30, -89, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Big glossy helmet head
-    const hGrad = ctx.createLinearGradient(-32, -118, 36, -60);
-    hGrad.addColorStop(0, '#FFFFFF');
-    hGrad.addColorStop(0.35, c.bodyLight);
-    hGrad.addColorStop(0.75, c.body);
-    hGrad.addColorStop(1, c.bodyDark);
-    ctx.fillStyle = hGrad;
-    drawRoundedRect(ctx, -32, -116, 68, 56, 22);
-    ctx.fill();
-    ctx.stroke();
-
-    // Gloss highlight
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
-    ctx.beginPath();
-    ctx.ellipse(-6, -108, 16, 5, -0.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Dark curved visor
-    ctx.fillStyle = '#0F172A';
-    drawRoundedRect(ctx, -18, -102, 50, 30, 12);
-    ctx.fill();
-    ctx.stroke();
-
-    // Visor glowing eyes
-    drawEyes(ctx, 8, -87, mood, c.outline, true, c.accent);
-
-    // Stretchy spring rocket fist!
-    const reach = atkPunch * 38;
-    if (atkPunch > 0.1) {
-      ctx.strokeStyle = '#94A3B8';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(16, -42);
-      ctx.lineTo(24 + reach, -42);
-      ctx.stroke();
-    }
-    ctx.fillStyle = c.bodyLight;
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(24 + reach, -42, 13 + atkPunch * 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#FACC15';
-    ctx.beginPath();
-    ctx.arc(24 + reach, -42, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawKiko(ctx, c, time, walkSwing, atkPunch, mood) {
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 4.2;
-
-    // Swishing ninja cat tail
-    const swish = Math.sin(time * 9) * 9;
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.moveTo(-22, -26);
-    ctx.quadraticCurveTo(-52, -32 + swish, -56, -64 + swish);
-    ctx.stroke();
-    ctx.strokeStyle = c.body;
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(-22, -26);
-    ctx.quadraticCurveTo(-52, -32 + swish, -56, -64 + swish);
-    ctx.stroke();
-    ctx.lineWidth = 4.2;
-    ctx.strokeStyle = c.outline;
-
-    // Flowing indigo ninja scarf tail
-    const sc = Math.sin(time * 12) * 8;
-    ctx.fillStyle = c.gear;
-    ctx.beginPath();
-    ctx.moveTo(-18, -62);
-    ctx.quadraticCurveTo(-52, -62 + sc, -70, -44 + sc);
-    ctx.lineTo(-58, -32 + sc);
-    ctx.quadraticCurveTo(-40, -48 + sc * 0.5, -14, -52);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Back foot
-    ctx.fillStyle = c.bodyDark;
-    drawRoundedRect(ctx, -18 - walkSwing * 0.9, -20, 18, 20, 9);
-    ctx.fill();
-    ctx.stroke();
-
-    // Agile ninja body
-    ctx.fillStyle = c.gear;
-    ctx.beginPath();
-    ctx.ellipse(0, -38, 25, 25, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Golden sash belt
-    ctx.fillStyle = '#FACC15';
-    drawRoundedRect(ctx, -23, -34, 46, 8, 4);
-    ctx.fill();
-    ctx.stroke();
-
-    // Front foot
-    ctx.fillStyle = c.body;
-    drawRoundedRect(ctx, 4 + walkSwing * 0.9, -20, 19, 20, 9);
-    ctx.fill();
-    ctx.stroke();
-
-    // Cat ears
-    const drawEar = (bx, by, rot) => {
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.rotate(rot);
-      ctx.fillStyle = c.body;
-      ctx.beginPath();
-      ctx.moveTo(-12, 6);
-      ctx.lineTo(0, -18);
-      ctx.lineTo(12, 6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#FCA5A5';
-      ctx.beginPath();
-      ctx.moveTo(-5.5, 4);
-      ctx.lineTo(0, -9);
-      ctx.lineTo(5.5, 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    };
-    drawEar(-18, -108, -0.25);
-    drawEar(22, -108, 0.25);
-
-    // Big cute round cat head
-    const hGrad = ctx.createRadialGradient(-4, -98, 6, 4, -84, 42);
-    hGrad.addColorStop(0, c.bodyLight);
-    hGrad.addColorStop(0.6, c.body);
-    hGrad.addColorStop(1, c.bodyDark);
-    ctx.fillStyle = hGrad;
-    ctx.beginPath();
-    ctx.ellipse(3, -86, 35, 30, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Cream muzzle cheeks
-    ctx.fillStyle = c.belly;
-    ctx.beginPath();
-    ctx.ellipse(12, -73, 21, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Cobalt headband with metal star emblem
-    ctx.fillStyle = c.gear;
-    drawRoundedRect(ctx, -31, -106, 68, 12, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#E2E8F0';
-    drawRoundedRect(ctx, 2, -107, 22, 14, 5);
-    ctx.fill();
-    ctx.stroke();
-    drawStar(ctx, 13, -100, 5.5, 2.4, 4, '#FACC15', null);
-
-    // Scarf collar
-    ctx.fillStyle = c.gear;
-    drawRoundedRect(ctx, -25, -62, 54, 12, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    // Cute nose & smile
-    ctx.fillStyle = '#FB7185';
-    ctx.beginPath();
-    ctx.arc(16, -75, 3.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.arc(12, -70, 5, 0.2, Math.PI * 0.9);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(21, -70, 5, 0.1, Math.PI * 0.8);
-    ctx.stroke();
-
-    // Whiskers
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(28, -74); ctx.lineTo(39, -77);
-    ctx.moveTo(28, -70); ctx.lineTo(40, -69);
-    ctx.stroke();
-
-    // Eyes
-    drawEyes(ctx, 8, -86, mood, c.outline);
-
-    // Paw punch
-    const reach = atkPunch * 30;
-    ctx.fillStyle = c.belly;
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(22 + reach, -44, 11 + atkPunch * 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    if (atkPunch > 0.25) {
-      drawStar(ctx, 36 + reach, -44, 10, 4.2, 4, '#FACC15', '#312E81', 2);
-    }
-  }
-
-  function drawPyro(ctx, c, time, walkSwing, atkPunch, mood) {
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 4.2;
-
-    // Flapping cute dragon wing
-    const flap = Math.sin(time * 12) * 0.28 + (atkPunch * 0.35);
-    ctx.save();
-    ctx.translate(-14, -54);
-    ctx.rotate(-0.4 + flap);
-    ctx.fillStyle = c.accent;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-28, -28, -42, -8);
-    ctx.quadraticCurveTo(-28, 2, -26, 14);
-    ctx.quadraticCurveTo(-12, 8, 0, 14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // Swaying flame-tip tail
-    const tw = Math.sin(time * 8) * 7;
-    ctx.fillStyle = c.body;
-    ctx.beginPath();
-    ctx.moveTo(-18, -28);
-    ctx.quadraticCurveTo(-52, -26 + tw, -62, -48 + tw);
-    ctx.quadraticCurveTo(-44, -10 + tw * 0.5, -16, -12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Glowing teardrop ember flame
-    ctx.fillStyle = '#F59E0B';
-    ctx.beginPath();
-    ctx.arc(-62, -52 + tw, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#FEF08A';
-    ctx.beginPath();
-    ctx.arc(-61, -50 + tw, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Back leg
-    ctx.fillStyle = c.bodyDark;
-    drawRoundedRect(ctx, -19 - walkSwing * 0.8, -22, 20, 22, 10);
-    ctx.fill();
-    ctx.stroke();
-
-    // Body
-    const bGrad = ctx.createLinearGradient(-26, -68, 28, -8);
-    bGrad.addColorStop(0, c.bodyLight);
-    bGrad.addColorStop(0.55, c.body);
-    bGrad.addColorStop(1, c.bodyDark);
-    ctx.fillStyle = bGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, -38, 29, 28, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Golden-cream belly
-    ctx.fillStyle = c.belly;
-    ctx.beginPath();
-    ctx.ellipse(12, -35, 16, 20, 0.08, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Front leg
-    ctx.fillStyle = c.body;
-    drawRoundedRect(ctx, 3 + walkSwing * 0.8, -22, 21, 22, 10);
-    ctx.fill();
-    ctx.stroke();
-
-    // Cute curved golden horns
-    [
-      { x: -16, y: -108, r: -0.45 },
-      { x: 14, y: -112, r: 0.25 }
-    ].forEach((h) => {
-      ctx.save();
-      ctx.translate(h.x, h.y);
-      ctx.rotate(h.r);
-      ctx.fillStyle = c.accent;
-      ctx.beginPath();
-      ctx.moveTo(-7, 6);
-      ctx.quadraticCurveTo(0, -18, 6, -18);
-      ctx.quadraticCurveTo(8, -4, 7, 6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    // Big adorable dragon head
-    const hGrad = ctx.createRadialGradient(-4, -98, 6, 6, -82, 44);
-    hGrad.addColorStop(0, c.bodyLight);
-    hGrad.addColorStop(0.65, c.body);
-    hGrad.addColorStop(1, c.bodyDark);
-    ctx.fillStyle = hGrad;
-    drawRoundedRect(ctx, -30, -112, 68, 52, 24);
-    ctx.fill();
-    ctx.stroke();
-
-    // Highlight
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.beginPath();
-    ctx.ellipse(-6, -102, 14, 5, -0.15, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Snout
-    ctx.fillStyle = c.belly;
-    ctx.beginPath();
-    ctx.ellipse(25, -72, 14, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 3;
-    if (mood === 'attack') {
-      ctx.fillStyle = '#FB923C';
-      ctx.beginPath();
-      ctx.arc(28, -72, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#FEF08A';
-      ctx.beginPath();
-      ctx.arc(28, -72, 5, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.arc(24, -74, 8, 0.2, Math.PI * 0.8);
-      ctx.stroke();
-    }
-
-    // Cheek sparkle blush
-    ctx.fillStyle = 'rgba(253, 224, 71, 0.55)';
-    ctx.beginPath();
-    ctx.ellipse(3, -72, 6, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eyes
-    drawEyes(ctx, 8, -84, mood, c.outline);
-
-    // Front fiery puff paw
-    const reach = atkPunch * 28;
-    ctx.fillStyle = c.body;
-    ctx.strokeStyle = c.outline;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(22 + reach, -44, 11 + atkPunch * 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    if (atkPunch > 0.2) {
-      ctx.fillStyle = '#FEF08A';
-      ctx.beginPath();
-      ctx.arc(32 + reach, -44, 8, 0, Math.PI * 2);
-      ctx.fill();
     }
   }
 
@@ -1056,7 +934,6 @@ window.ElushanRenderer = (function () {
     ctx.translate(p.x, p.y);
     ctx.rotate(p.spin ? time * 12 * (p.vx >= 0 ? 1 : -1) : 0);
 
-    // Outer radiant glow
     const g = ctx.createRadialGradient(0, 0, 6, 0, 0, p.radius * 1.9);
     g.addColorStop(0, p.glow);
     g.addColorStop(1, 'rgba(255,255,255,0)');
@@ -1068,31 +945,30 @@ window.ElushanRenderer = (function () {
     if (p.kind === 'meteor') {
       ctx.fillStyle = '#FACC15';
       ctx.strokeStyle = '#1E2749';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      drawStar(ctx, 0, 0, p.radius * 0.72, p.radius * 0.34, 5, '#4ADE80', '#166534', 2);
+      drawStar(ctx, 0, 0, p.radius * 0.72, p.radius * 0.34, 5, '#EF4444', '#FEF08A', 2);
     } else if (p.kind === 'volt') {
-      drawStar(ctx, 0, 0, p.radius * 1.25, p.radius * 0.55, 6, '#7DD3FC', '#1E3A8A', 3.5);
+      drawStar(ctx, 0, 0, p.radius * 1.25, p.radius * 0.55, 6, '#7DD3FC', '#1E3A8A', 3.8);
       drawStar(ctx, 0, 0, p.radius * 0.72, p.radius * 0.3, 6, '#FEF08A', null);
     } else if (p.kind === 'shuriken') {
-      drawStar(ctx, 0, 0, p.radius * 1.25, p.radius * 0.42, 4, '#FDE047', '#312E81', 3.5);
+      drawStar(ctx, 0, 0, p.radius * 1.25, p.radius * 0.42, 4, '#F9A8D4', '#312E81', 3.6);
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.arc(0, 0, p.radius * 0.3, 0, Math.PI * 2);
+      ctx.arc(0, 0, p.radius * 0.32, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // Rainbow fireball!
       const fg = ctx.createRadialGradient(-6, -6, 4, 0, 0, p.radius);
       fg.addColorStop(0, '#FFFFFF');
       fg.addColorStop(0.4, '#FEF08A');
       fg.addColorStop(0.75, '#FB923C');
-      fg.addColorStop(1, '#FF4D6D');
+      fg.addColorStop(1, '#EF4444');
       ctx.fillStyle = fg;
       ctx.strokeStyle = '#3B1221';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.8;
       ctx.beginPath();
       ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
       ctx.fill();
@@ -1104,10 +980,8 @@ window.ElushanRenderer = (function () {
   function drawPowerUp(ctx, item, time) {
     ctx.save();
     ctx.translate(item.x, item.y);
-    const sway = Math.sin(time * 3 + item.seed) * 0.14;
-    ctx.rotate(sway);
+    ctx.rotate(Math.sin(time * 3 + item.seed) * 0.14);
 
-    // Cute parachute strings + balloon
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -1115,7 +989,6 @@ window.ElushanRenderer = (function () {
     ctx.moveTo(16, -24); ctx.lineTo(6, 0);
     ctx.stroke();
 
-    // Pastel balloon canopy
     ctx.fillStyle = item.type === 'heal' ? '#FF758F' : '#FACC15';
     ctx.strokeStyle = '#1E2749';
     ctx.lineWidth = 3;
@@ -1125,7 +998,6 @@ window.ElushanRenderer = (function () {
     ctx.fill();
     ctx.stroke();
 
-    // Glow halo
     const glow = ctx.createRadialGradient(0, 4, 4, 0, 4, 28);
     glow.addColorStop(0, item.type === 'heal' ? 'rgba(255, 117, 143, 0.7)' : 'rgba(255, 220, 70, 0.85)');
     glow.addColorStop(1, 'rgba(255,255,255,0)');
@@ -1134,7 +1006,6 @@ window.ElushanRenderer = (function () {
     ctx.arc(0, 4, 28, 0, Math.PI * 2);
     ctx.fill();
 
-    // Main token
     if (item.type === 'heal') {
       ctx.fillStyle = '#FF4D6D';
       ctx.strokeStyle = '#1E2749';
@@ -1170,6 +1041,11 @@ window.ElushanRenderer = (function () {
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.shape === 'streak') {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.size * 0.5, (p.height || 5) * 0.5, 0, 0, Math.PI * 2);
       ctx.fill();
     } else if (p.shape === 'ring') {
       ctx.strokeStyle = p.color;
@@ -1215,15 +1091,17 @@ window.ElushanRenderer = (function () {
     const mock = {
       def,
       x: w * 0.5,
-      y: h - 22,
-      groundY: h - 22,
+      y: h - 14,
+      groundY: h - 14,
       vx: 0,
       facing: 1,
-      scaleX: 1.04,
-      scaleY: 1.04,
+      scaleX: 1.02,
+      scaleY: 1.02,
+      drawScale: 0.98,
       state: mood === 'win' ? 'win' : 'idle',
+      moveKind: 'idle',
       super: mood === 'win' ? 100 : 0,
-      hp: 100,
+      hp: 200,
       hitFlash: 0,
       invulnTimer: 0,
       attackProgress: 0,
@@ -1241,25 +1119,13 @@ window.ElushanRenderer = (function () {
     canvas.height = size;
     const ctx = canvas.getContext('2d');
 
-    // Vibrant radial burst background matching generated portraits!
     const bg = ctx.createRadialGradient(size * 0.5, size * 0.5, 16, size * 0.5, size * 0.5, size * 0.72);
-    if (fighterId === 'rexo') {
-      bg.addColorStop(0, '#FEF08A');
-      bg.addColorStop(0.55, '#4ADE80');
-      bg.addColorStop(1, '#15803D');
-    } else if (fighterId === 'pyro') {
-      bg.addColorStop(0, '#FDE047');
-      bg.addColorStop(0.52, '#FB7185');
-      bg.addColorStop(1, '#BE123C');
-    } else {
-      bg.addColorStop(0, '#FEF08A');
-      bg.addColorStop(0.55, c.bodyLight);
-      bg.addColorStop(1, c.bodyDark);
-    }
+    bg.addColorStop(0, '#FEF08A');
+    bg.addColorStop(0.55, c.glow);
+    bg.addColorStop(1, c.topShade || c.outline);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, size, size);
 
-    // Sunburst rays
     ctx.save();
     ctx.translate(size * 0.5, size * 0.52);
     for (let i = 0; i < 14; i++) {
@@ -1274,34 +1140,29 @@ window.ElushanRenderer = (function () {
     }
     ctx.restore();
 
-    // Sparkles
     drawStar(ctx, 42, 54, 14, 5, 4, 'rgba(255,255,255,0.85)', null);
     drawStar(ctx, 214, 62, 11, 4, 4, 'rgba(255,255,255,0.75)', null);
-    drawStar(ctx, 206, 186, 9, 3.5, 4, 'rgba(255,255,255,0.7)', null);
 
-    // Zoomed hero bust!
     const mock = {
       def,
       x: size * 0.48,
-      y: size * 1.18,
-      groundY: size * 1.18,
+      y: size * 1.38,
+      groundY: 9999,
       vx: 0,
       facing: 1,
-      scaleX: 2.05,
-      scaleY: 2.05,
+      scaleX: 2.35,
+      scaleY: 2.35,
+      drawScale: 1,
       state: 'idle',
+      moveKind: 'idle',
       super: 0,
-      hp: 100,
+      hp: 200,
       hitFlash: 0,
       invulnTimer: 0,
       attackProgress: 0,
       playerIndex: 0
     };
-    ctx.save();
-    // Skip shadow by translating groundY far off
-    mock.groundY = 9999;
     drawFighter(ctx, mock, 0.5);
-    ctx.restore();
 
     return canvas.toDataURL('image/png');
   }
