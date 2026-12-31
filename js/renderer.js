@@ -20,6 +20,116 @@ window.ElushanRenderer = (function () {
     });
   }
 
+  // Calibrated face overlay coordinates (normalized to idle PNG drawW x drawH) for KO/hurt expressions!
+  const FACE_MAP = {
+    kai:  { lx: 0.47, ly: 0.34, rx: 0.61, ry: 0.33, mx: 0.54, my: 0.415, er: 0.088, mw: 0.12 },
+    zed:  { lx: 0.48, ly: 0.335, rx: 0.61, ry: 0.325, mx: 0.54, my: 0.398, er: 0.09, mw: 0.12 },
+    hana: { lx: 0.50, ly: 0.352, rx: 0.64, ry: 0.342, mx: 0.57, my: 0.422, er: 0.09, mw: 0.12 },
+    bima: { lx: 0.49, ly: 0.352, rx: 0.63, ry: 0.342, mx: 0.56, my: 0.42, er: 0.088, mw: 0.12 }
+  };
+
+  function drawFaceExpressionOverlay(ctx, id, c, dx, dy, drawW, drawH, mode, time) {
+    const fm = FACE_MAP[id] || FACE_MAP.kai;
+    const lx = dx + fm.lx * drawW;
+    const ly = dy + fm.ly * drawH;
+    const rx = dx + fm.rx * drawW;
+    const ry = dy + fm.ry * drawH;
+    const mx = dx + fm.mx * drawW;
+    const my = dy + fm.my * drawH;
+    const er = fm.er * drawW;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Soft skin-matched cover patches over original smiling eyes & mouth
+    ctx.fillStyle = c.skin;
+    ctx.beginPath(); ctx.ellipse(lx, ly, er * 1.15, er * 1.15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(rx, ry, er * 1.05, er * 1.05, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(mx, my, fm.mw * drawW * 0.92, er * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Cheek blush on dizzy KO
+    if (mode === 'ko') {
+      ctx.fillStyle = 'rgba(255, 94, 126, 0.38)';
+      ctx.beginPath(); ctx.ellipse(lx - er * 0.5, my - 1, er * 0.6, er * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(rx + er * 0.5, my - 1, er * 0.55, er * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.strokeStyle = c.outline;
+    if (mode === 'ko') {
+      // Hilarious spinning @ @ dizzy spiral eyes!
+      [
+        { x: lx, y: ly, r: er * 0.85, dir: 1 },
+        { x: rx, y: ry, r: er * 0.78, dir: -1 }
+      ].forEach((eye) => {
+        ctx.save();
+        ctx.translate(eye.x, eye.y);
+        ctx.rotate(time * 7 * eye.dir);
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let t = 0; t < 18; t++) {
+          const ang = t * 0.68;
+          const rad = (t / 17) * eye.r;
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (t === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Goofy knocked-out wavy/open O mouth (no more happy smile!)
+      ctx.fillStyle = '#B91C1C';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(mx, my + 1, er * 0.76, er * 0.52, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FB7185';
+      ctx.beginPath();
+      ctx.ellipse(mx, my + er * 0.25, er * 0.42, er * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cute comic sweat drop on temple!
+      ctx.fillStyle = '#7DD3FC';
+      ctx.strokeStyle = '#0369A1';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      const sx = lx - er * 1.9;
+      const sy = ly - er * 1.0 + Math.sin(time * 6) * 2;
+      ctx.moveTo(sx, sy - 5);
+      ctx.quadraticCurveTo(sx + 5, sy + 2, sx, sy + 5);
+      ctx.quadraticCurveTo(sx - 5, sy + 2, sx, sy - 5);
+      ctx.fill();
+      ctx.stroke();
+    } else if (mode === 'hurt') {
+      // Shocked > < wince eyes + grimace mouth!
+      ctx.lineWidth = 3.2;
+      // Left '>'
+      ctx.beginPath();
+      ctx.moveTo(lx - er * 0.65, ly - er * 0.55);
+      ctx.lineTo(lx + er * 0.55, ly);
+      ctx.lineTo(lx - er * 0.65, ly + er * 0.55);
+      ctx.stroke();
+      // Right '<'
+      ctx.beginPath();
+      ctx.moveTo(rx + er * 0.60, ry - er * 0.55);
+      ctx.lineTo(rx - er * 0.50, ry);
+      ctx.lineTo(rx + er * 0.60, ry + er * 0.55);
+      ctx.stroke();
+
+      // Open shocked 'O' mouth
+      ctx.fillStyle = '#991B1B';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(mx, my, er * 0.6, er * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Offscreen canvas for crisp silhouette hit-flash without rectangular boxes!
   const flashCanvas = document.createElement('canvas');
   const flashCtx = flashCanvas.getContext('2d');
@@ -145,7 +255,68 @@ window.ElushanRenderer = (function () {
         ctx.fill();
       }
 
-      if (stage.id === 'dojo') {
+      if (stage.id === 'stadium') {
+        // Dramatic Starlight Night Tournament Stadium!
+        for (let i = 0; i < 42; i++) {
+          const sx = ((i * 173) % w);
+          const sy = ((i * 97) % (groundY - 140));
+          const tw = 0.5 + 0.5 * Math.sin(time * 3.5 + i);
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.35 + tw * 0.65})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.5 + (i % 3) * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Sweeping stadium spotlights
+        [w * 0.16, w * 0.84].forEach((lx, idx) => {
+          ctx.save();
+          ctx.translate(lx, groundY - 60);
+          ctx.rotate((idx === 0 ? 0.36 : -0.36) + Math.sin(time * 1.4 + idx * 2) * 0.16);
+          const beam = ctx.createLinearGradient(0, 0, 0, -640);
+          beam.addColorStop(0, idx === 0 ? 'rgba(56, 189, 248, 0.36)' : 'rgba(244, 114, 182, 0.36)');
+          beam.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = beam;
+          ctx.beginPath();
+          ctx.moveTo(-26, 0);
+          ctx.lineTo(-140, -640);
+          ctx.lineTo(140, -640);
+          ctx.lineTo(26, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Cheering arched stadium stand + playful bouncing silhouettes
+        ctx.fillStyle = '#1E1B4B';
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(0, groundY - 138);
+        ctx.quadraticCurveTo(w * 0.5, groundY - 210, w, groundY - 138);
+        ctx.lineTo(w, groundY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Neon light strip along rim
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY - 122);
+        ctx.quadraticCurveTo(w * 0.5, groundY - 190, w, groundY - 122);
+        ctx.stroke();
+
+        // Bouncing crowd silhouettes
+        ctx.fillStyle = '#312E81';
+        for (let i = 0; i < 30; i++) {
+          const cx = (i + 0.5) * (w / 30);
+          const bounce = Math.abs(Math.sin(time * 5 + i * 0.8)) * 7;
+          ctx.beginPath();
+          ctx.arc(cx, groundY - 58 - bounce, 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Giant glowing scoreboard star emblem
+        drawStar(ctx, w * 0.5, 118, 44, 19, 5, '#FACC15', '#FDE68A', 4);
+      } else if (stage.id === 'dojo') {
         ctx.fillStyle = '#F9A8D4';
         ctx.beginPath();
         ctx.moveTo(0, groundY);
@@ -191,6 +362,13 @@ window.ElushanRenderer = (function () {
 
       ctx.fillStyle = stage.floorTrim;
       ctx.fillRect(0, groundY, w, 10);
+      if (stage.id === 'stadium') {
+        // Illuminated LED stage tiles
+        for (let tx = 0; tx < w; tx += 128) {
+          ctx.fillStyle = (tx / 128) % 2 === 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(244, 114, 182, 0.20)';
+          ctx.fillRect(tx + 8, groundY + 18, 112, 56);
+        }
+      }
       ctx.strokeStyle = 'rgba(30, 39, 73, 0.35)';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -659,7 +837,20 @@ window.ElushanRenderer = (function () {
     ctx.fill();
     ctx.restore();
 
-    // 2. Super-ready golden orbiting aura!
+    // 2. Super-ready golden orbiting aura OR Final Boss towering aura!
+    if (f.isBoss && f.hp > 0) {
+      ctx.save();
+      ctx.translate(f.x, f.y - 98 * ds);
+      const bGrad = ctx.createRadialGradient(0, 0, 18 * ds, 0, 0, 105 * ds);
+      bGrad.addColorStop(0, 'rgba(239, 68, 68, 0.32)');
+      bGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.18)');
+      bGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = bGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 105 * ds + Math.sin(time * 9) * 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     if (f.super >= 100 && f.hp > 0) {
       ctx.save();
       ctx.translate(f.x, f.y - 60 * ds);
@@ -797,6 +988,14 @@ window.ElushanRenderer = (function () {
         drawTintedSprite(ctx, spriteImg, dx - 7, dy - 7, drawW + 14, drawH + 14, '#FFE047', 0.52);
       }
 
+      // Skin tint filter (Classic / Gold / Neon!)
+      const skinDef = (window.ELUSHAN_DATA.SKINS || []).find((s) => s.id === f.skinId);
+      const hasFilter = skinDef && skinDef.filter && skinDef.filter !== 'none';
+      if (hasFilter) {
+        ctx.save();
+        ctx.filter = skinDef.filter;
+      }
+
       // Articulated 3-zone rendering for REAL visible walking/running footsteps & planted idle feet!
       if (!isActing && !isKO && f.state !== 'hurt' && f.onGround && isMoving) {
         const sw = spriteImg.naturalWidth;
@@ -847,6 +1046,15 @@ window.ElushanRenderer = (function () {
         ctx.drawImage(spriteImg, 0, 0, sw, sh * 0.69, dx, dy + breathY, drawW, upperH);
       } else {
         ctx.drawImage(spriteImg, dx, dy, drawW, drawH);
+      }
+
+      if (hasFilter) {
+        ctx.restore();
+      }
+
+      // Expressive KO dizzy face (@ @ + open mouth) and Hurt wince face (> <)!
+      if (isKO || f.state === 'hurt') {
+        drawFaceExpressionOverlay(ctx, def.id, c, dx, dy, drawW, drawH, isKO ? 'ko' : 'hurt', time);
       }
 
       // Crisp silhouette white impact flash on hit!
@@ -916,6 +1124,14 @@ window.ElushanRenderer = (function () {
     ctx.restore();
 
     // 4. Orbiting dizzy stars positioned right over the FALLEN head when KO'd!
+    if (f.isBoss && f.state !== 'ko') {
+      ctx.save();
+      ctx.translate(f.x, f.y - 166 * ds + Math.sin(time * 5) * 4);
+      ctx.font = `${Math.round(30 * ds)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('👑', 0, 0);
+      ctx.restore();
+    }
     if (f.state === 'ko') {
       const headOffsetX = -f.facing * (flatProg * 98 * ds);
       const headOffsetY = -((1 - flatProg) * 148 + flatProg * 86) * ds;
@@ -1080,7 +1296,7 @@ window.ElushanRenderer = (function () {
     ctx.restore();
   }
 
-  function drawPreviewFighter(canvas, fighterId, time, mood = 'happy') {
+  function drawPreviewFighter(canvas, fighterId, time, mood = 'happy', skinId = 'classic') {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const w = canvas.width;
@@ -1098,6 +1314,7 @@ window.ElushanRenderer = (function () {
       scaleX: 1.02,
       scaleY: 1.02,
       drawScale: 0.98,
+      skinId,
       state: mood === 'win' ? 'win' : 'idle',
       moveKind: 'idle',
       super: mood === 'win' ? 100 : 0,

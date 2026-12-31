@@ -8,7 +8,9 @@
   const defaultSave = {
     stars: 0,
     wins: 0,
-    stickers: []
+    stickers: [],
+    lang: 'id',
+    skin: 'classic'
   };
 
   function loadSave() {
@@ -19,7 +21,9 @@
       return {
         stars: Number(parsed.stars) || 0,
         wins: Number(parsed.wins) || 0,
-        stickers: Array.isArray(parsed.stickers) ? parsed.stickers : []
+        stickers: Array.isArray(parsed.stickers) ? parsed.stickers : [],
+        lang: parsed.lang === 'en' ? 'en' : 'id',
+        skin: parsed.skin || 'classic'
       };
     } catch {
       return { ...defaultSave, stickers: [] };
@@ -34,28 +38,42 @@
     }
   }
 
+  const loadedSave = loadSave();
   const state = {
     screen: 'title', // title | select | battle
+    mode: '1p', // 1p | tour | 2p
     isTwoPlayer: false,
     diffId: 'ceria',
     p1Id: 'kai',
     p2Id: 'zed',
     stageId: 'dino',
+    p1Skin: loadedSave.skin || 'classic',
+    p2Skin: 'classic',
+    lang: loadedSave.lang || 'id',
+    tourIndex: 0,
+    tourOpponents: [],
     pickingSlot: 'p1', // p1 | p2
     touchVisible: window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window,
     winnerId: 'kai',
-    save: loadSave()
+    winnerSkin: 'classic',
+    save: loadedSave
   };
+
+  function t(key) {
+    return (DATA.I18N[state.lang] && DATA.I18N[state.lang][key]) || DATA.I18N.id[key] || key;
+  }
 
   // DOM refs
   const el = {
     canvas: document.getElementById('gameCanvas'),
     koFlash: document.getElementById('koFlash'),
     menuUtilities: document.getElementById('menuUtilities'),
+    btnLang: document.getElementById('btnLang'),
     btnFullscreen: document.getElementById('btnFullscreen'),
     fsIcon: document.getElementById('fsIcon'),
     btnSound: document.getElementById('btnSound'),
     btnMusic: document.getElementById('btnMusic'),
+    btnSettings: document.getElementById('btnSettings'),
     soundIcon: document.getElementById('soundIcon'),
     musicIcon: document.getElementById('musicIcon'),
     trophyIcon: document.getElementById('trophyIcon'),
@@ -67,7 +85,11 @@
     screenBattle: document.getElementById('screenBattle'),
 
     mode1P: document.getElementById('mode1P'),
+    modeTour: document.getElementById('modeTour'),
     mode2P: document.getElementById('mode2P'),
+    lblMode1P: document.getElementById('lblMode1P'),
+    lblModeTour: document.getElementById('lblModeTour'),
+    lblMode2P: document.getElementById('lblMode2P'),
     difficultyBar: document.getElementById('difficultyBar'),
     btnPlay: document.getElementById('btnPlay'),
     btnControlsInfo: document.getElementById('btnControlsInfo'),
@@ -86,6 +108,10 @@
     skillP2: document.getElementById('skillP2'),
     slotHint: document.getElementById('slotHint'),
     fighterGrid: document.getElementById('fighterGrid'),
+    lblSkin: document.getElementById('lblSkin'),
+    skinGrid: document.getElementById('skinGrid'),
+    arenaRow: document.getElementById('arenaRow'),
+    lblArena: document.getElementById('lblArena'),
     stageGrid: document.getElementById('stageGrid'),
     btnStartBattle: document.getElementById('btnStartBattle'),
 
@@ -111,6 +137,8 @@
     btnBattleMute: document.getElementById('btnBattleMute'),
     btnToggleTouch: document.getElementById('btnToggleTouch'),
     calloutBanner: document.getElementById('calloutBanner'),
+    comboBadge: document.getElementById('comboBadge'),
+    comboNum: document.getElementById('comboNum'),
     keyHints: document.getElementById('keyHints'),
     keyHintP2: document.getElementById('keyHintP2'),
     touchControls: document.getElementById('touchControls'),
@@ -138,9 +166,23 @@
     resultCanvas: document.getElementById('resultCanvas'),
     resultStars: document.getElementById('resultStars'),
     resultUnlock: document.getElementById('resultUnlock'),
+    btnNextTour: document.getElementById('btnNextTour'),
     btnRematch: document.getElementById('btnRematch'),
     btnChangeHero: document.getElementById('btnChangeHero'),
     btnResultHome: document.getElementById('btnResultHome'),
+
+    modalTour: document.getElementById('modalTour'),
+    tourTitle: document.getElementById('tourTitle'),
+    tourLadder: document.getElementById('tourLadder'),
+    btnTourFight: document.getElementById('btnTourFight'),
+
+    modalParentGate: document.getElementById('modalParentGate'),
+    gateQuestion: document.getElementById('gateQuestion'),
+    gateOptions: document.getElementById('gateOptions'),
+
+    modalSettings: document.getElementById('modalSettings'),
+    masterVolSlider: document.getElementById('masterVolSlider'),
+    btnResetProgress: document.getElementById('btnResetProgress'),
 
     modalPause: document.getElementById('modalPause'),
     btnResume: document.getElementById('btnResume'),
@@ -249,9 +291,11 @@
       applyPortraitWithFallback(card.querySelector('img'), f);
       card.addEventListener('click', () => {
         SOUND.play('select');
-        if (state.pickingSlot === 'p1') {
+        if (state.mode === 'tour') {
           state.p1Id = f.id;
-          // Auto-advance slot so kids tap twice and immediately pick both!
+          state.pickingSlot = 'p1';
+        } else if (state.pickingSlot === 'p1') {
+          state.p1Id = f.id;
           if (!state.isTwoPlayer && state.p2Id === f.id) {
             const alt = DATA.FIGHTERS.find((x) => x.id !== f.id);
             if (alt) state.p2Id = alt.id;
@@ -272,8 +316,11 @@
       btn.type = 'button';
       btn.className = 'stage-chip';
       btn.dataset.id = s.id;
-      btn.style.backgroundImage = `url('${s.bgImage}'), linear-gradient(180deg, ${s.skyTop}, ${s.groundTop})`;
-      btn.innerHTML = `<span class="stage-chip-label">${s.name}</span>`;
+      const stageLabel = (state.lang === 'en' && s.nameEn) ? s.nameEn : s.name;
+      btn.style.backgroundImage = s.bgImage
+        ? `url('${s.bgImage}'), linear-gradient(180deg, ${s.skyTop}, ${s.groundTop})`
+        : `linear-gradient(180deg, ${s.skyTop}, ${s.skyBottom} 68%, ${s.groundTop})`;
+      btn.innerHTML = `<span class="stage-chip-label">${stageLabel}</span>`;
       btn.addEventListener('click', () => {
         SOUND.play('click');
         state.stageId = s.id;
@@ -281,13 +328,67 @@
       });
       el.stageGrid.appendChild(btn);
     });
+
+    renderSkinGrid();
+  }
+
+  function renderSkinGrid() {
+    el.skinGrid.innerHTML = '';
+    DATA.SKINS.forEach((sk) => {
+      const unlocked = state.save.stars >= sk.cost;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `skin-chip ${state.p1Skin === sk.id ? 'active' : ''} ${unlocked ? '' : 'locked'}`;
+      const lbl = state.lang === 'en' ? sk.labelEn : sk.labelId;
+      btn.textContent = unlocked ? lbl : `🔒 ${lbl} (${sk.cost}⭐)`;
+      btn.addEventListener('click', () => {
+        if (!unlocked) {
+          SOUND.play('click');
+          return;
+        }
+        SOUND.play('select');
+        state.p1Skin = sk.id;
+        state.save.skin = sk.id;
+        writeSave(state.save);
+        renderSkinGrid();
+      });
+      el.skinGrid.appendChild(btn);
+    });
+  }
+
+  function applyLanguage() {
+    el.btnLang.textContent = state.lang.toUpperCase();
+    document.querySelector('.logo-tagline').textContent = t('tagline');
+    el.lblMode1P.textContent = t('mode1p');
+    el.lblModeTour.textContent = t('modeTour');
+    el.lblMode2P.textContent = t('mode2p');
+    el.btnPlay.querySelector('.btn-label').textContent = `▶ ${t('play')}`;
+    el.btnControlsInfo.textContent = `🎮 ${t('howToPlay')}`;
+    el.btnInstallApp.textContent = `📲 ${t('installApp')}`;
+    document.querySelector('.select-title').textContent = t('pickHero');
+    el.lblSkin.textContent = t('skin');
+    el.lblArena.textContent = t('arena');
+    el.btnStartBattle.querySelector('.btn-label').textContent = `⚡ ${t('fightBtn')}`;
+    el.btnRematch.querySelector('.btn-label').textContent = `🔄 ${t('rematch')}`;
+    el.btnNextTour.querySelector('.btn-label').textContent = `🏆 ${t('nextMatch')}`;
+    el.btnChangeHero.querySelector('.btn-label').textContent = `🎭 ${t('changeHero')}`;
+    el.btnResultHome.querySelector('.btn-label').textContent = `🏠 ${t('menu')}`;
+    document.querySelectorAll('.diff-btn').forEach((b) => {
+      if (b.dataset.diff === 'santai') b.textContent = `⭐ ${t('diffSantai')}`;
+      if (b.dataset.diff === 'ceria') b.textContent = `⭐⭐ ${t('diffCeria')}`;
+      if (b.dataset.diff === 'jagoan') b.textContent = `⭐⭐⭐ ${t('diffJagoan')}`;
+    });
+    buildFighterAndStageGrids();
+    renderSelectUI();
   }
 
   function renderSelectUI() {
     const p1 = DATA.FIGHTERS.find((f) => f.id === state.p1Id) || DATA.FIGHTERS[0];
     const p2 = DATA.FIGHTERS.find((f) => f.id === state.p2Id) || DATA.FIGHTERS[1];
 
-    el.selectModeBadge.textContent = state.isTwoPlayer ? '2P BERDUA' : '1P vs CPU';
+    el.selectModeBadge.textContent = state.mode === 'tour'
+      ? `🏆 ${t('modeTour').toUpperCase()}`
+      : (state.isTwoPlayer ? '2P BERDUA' : '1P vs CPU');
     el.badgeP2.textContent = state.isTwoPlayer ? 'P2' : 'CPU';
 
     el.nameP1.textContent = p1.name;
@@ -295,11 +396,17 @@
     el.nameP2.textContent = p2.name;
     el.skillP2.textContent = `★ ${p2.skillName}`;
 
+    el.arenaRow.style.display = state.mode === 'tour' ? 'none' : 'flex';
+    el.slotP2.style.display = state.mode === 'tour' ? 'none' : 'flex';
+    document.querySelector('.vs-emblem').style.display = state.mode === 'tour' ? 'none' : 'grid';
+
     el.slotP1.classList.toggle('active-slot', state.pickingSlot === 'p1');
     el.slotP2.classList.toggle('active-slot', state.pickingSlot === 'p2');
-    el.slotHint.textContent = state.pickingSlot === 'p1'
-      ? 'Ketuk kartu untuk memilih Jagoan P1'
-      : `Ketuk kartu untuk memilih Lawan (${state.isTwoPlayer ? 'P2' : 'CPU'})`;
+    el.slotHint.textContent = state.mode === 'tour'
+      ? t('pickHintTour')
+      : (state.pickingSlot === 'p1'
+        ? t('pickHintP1')
+        : `${t('pickHintP2')} (${state.isTwoPlayer ? 'P2' : 'CPU'})`);
 
     Array.from(el.fighterGrid.children).forEach((card) => {
       const id = card.dataset.id;
@@ -317,16 +424,55 @@
     });
   }
 
+  function prepareTournament() {
+    const others = DATA.FIGHTERS.filter((f) => f.id !== state.p1Id);
+    // Shuffle the 3 other heroes + Final Boss Bima/Kai Golden Champion!
+    const pool = others.sort(() => Math.random() - 0.5);
+    const bossId = state.p1Id === 'bima' ? 'kai' : 'bima';
+    state.tourOpponents = [pool[0].id, pool[1].id, pool[2].id, bossId];
+    state.tourIndex = 0;
+  }
+
+  function openTournamentLadder() {
+    el.tourTitle.textContent = `🏆 ${t('modeTour').toUpperCase()}`;
+    el.tourLadder.innerHTML = '';
+    DATA.TOURNAMENT.forEach((step, idx) => {
+      const opp = DATA.FIGHTERS.find((f) => f.id === state.tourOpponents[idx]) || DATA.FIGHTERS[idx % 4];
+      const div = document.createElement('div');
+      const cls = idx < state.tourIndex ? 'done' : idx === state.tourIndex ? 'current' : '';
+      div.className = `tour-step ${cls} ${step.isBoss ? 'boss' : ''}`;
+      const label = state.lang === 'en' ? step.titleEn : step.titleId;
+      const mark = idx < state.tourIndex ? '✅ ' : (step.isBoss ? '👑 ' : '');
+      div.innerHTML = `
+        <img class="tour-step-img" src="${opp.portrait}" alt="${opp.name}" />
+        <div class="tour-step-lbl">${mark}${label}</div>
+        <div class="tour-step-name">${step.isBoss ? 'BOSS ' : ''}${opp.name}</div>
+      `;
+      el.tourLadder.appendChild(div);
+    });
+    openModal(el.modalTour);
+  }
+
   function startBattle() {
     closeAllModals();
+    const isTour = state.mode === 'tour';
+    const tStep = isTour ? DATA.TOURNAMENT[state.tourIndex] : null;
+    const p2Id = isTour ? (state.tourOpponents[state.tourIndex] || 'bima') : state.p2Id;
+    const stageId = isTour ? tStep.stage : state.stageId;
+    const diffId = isTour ? tStep.diff : state.diffId;
+    const p2Skin = isTour ? tStep.skin : 'classic';
+    const p2Hp = isTour ? tStep.hp : engine.maxFighterHp;
+    const p2Scale = isTour ? tStep.scale : engine.fighterScale;
+    const isBoss = isTour ? tStep.isBoss : false;
+
     const p1 = DATA.FIGHTERS.find((f) => f.id === state.p1Id) || DATA.FIGHTERS[0];
-    const p2 = DATA.FIGHTERS.find((f) => f.id === state.p2Id) || DATA.FIGHTERS[1];
+    const p2 = DATA.FIGHTERS.find((f) => f.id === p2Id) || DATA.FIGHTERS[1];
 
     applyPortraitWithFallback(el.hudAvatarP1, p1);
     applyPortraitWithFallback(el.hudAvatarP2, p2);
     el.hudNameP1.textContent = p1.name;
-    el.hudNameP2.textContent = p2.name;
-    el.hudTagP2.textContent = state.isTwoPlayer ? 'P2' : 'CPU';
+    el.hudNameP2.textContent = isBoss ? `👑 BOSS ${p2.name}` : p2.name;
+    el.hudTagP2.textContent = isBoss ? 'BOSS' : (state.isTwoPlayer ? 'P2' : 'CPU');
     el.touchS1Icon.textContent = p1.skills.s1.icon;
     el.touchS2Icon.textContent = p1.skills.s2.icon;
     el.touchS3Icon.textContent = p1.skills.s3.icon;
@@ -336,18 +482,25 @@
     el.hudHpTrailP1.style.width = '100%';
     el.hudHpTrailP2.style.width = '100%';
     el.hudHpTextP1.textContent = engine.maxFighterHp;
-    el.hudHpTextP2.textContent = engine.maxFighterHp;
+    el.hudHpTextP2.textContent = p2Hp;
     el.hudHpFillP1.classList.remove('low-hp');
     el.hudHpFillP2.classList.remove('low-hp');
+    el.comboBadge.classList.remove('show');
     updateRoundPips(0, 0);
 
     setScreen('battle');
     engine.startMatch({
       p1Id: state.p1Id,
-      p2Id: state.p2Id,
-      stageId: state.stageId,
+      p2Id,
+      stageId,
       isTwoPlayer: state.isTwoPlayer,
-      diffId: state.diffId
+      diffId,
+      p1Skin: state.p1Skin,
+      p2Skin,
+      p2Hp,
+      p2Scale,
+      isBoss,
+      lang: state.lang
     });
   }
 
@@ -407,6 +560,15 @@
     el.touchS2Cd.classList.toggle('show', c2 > 0);
     if (c1 > 0) el.touchS1Cd.textContent = c1.toFixed(1);
     if (c2 > 0) el.touchS2Cd.textContent = c2.toFixed(1);
+
+    // Live hit combo badge (shows on 2+ hits!)
+    const combo = snap.p1Combo || 0;
+    if (combo >= 2) {
+      el.comboNum.textContent = combo;
+      el.comboBadge.classList.add('show');
+    } else {
+      el.comboBadge.classList.remove('show');
+    }
   }
 
   function unlockSticker(id, newlyUnlocked) {
@@ -417,62 +579,77 @@
     }
   }
 
-  function handleMatchEnd({ winnerIndex, p1, p2, isTwoPlayer, usedSuperP1, usedSuperP2 }) {
+  function handleMatchEnd({ winnerIndex, p1, p2, isTwoPlayer, isBossMatch, maxComboP1, usedSuperP1, usedSuperP2 }) {
     const newlyUnlocked = [];
-    let earnedStars = 1; // Always reward kids with at least 1 encouragement star!
+    let earnedStars = 1;
+    let showNextTour = false;
+    el.comboBadge.classList.remove('show');
 
     if (winnerIndex === 0) {
       state.winnerId = p1.id;
-      earnedStars = 3;
+      state.winnerSkin = state.p1Skin;
+      earnedStars = isBossMatch ? 6 : 3;
       state.save.wins += 1;
-      el.resultCrown.textContent = '👑';
-      el.resultTitle.textContent = 'HEBAT SEKALI!';
-      el.resultSubtitle.textContent = isTwoPlayer ? `P1 (${p1.name}) MENANG!` : `${p1.name} JUARA!`;
+      el.resultCrown.textContent = isBossMatch ? '🏆' : '👑';
+      el.resultTitle.textContent = isBossMatch ? t('winTour') : t('winBig');
+      el.resultSubtitle.textContent = isTwoPlayer ? `P1 (${p1.name}) WIN!` : `${p1.name} JUARA!`;
       SOUND.play('win');
       unlockSticker('first_win', newlyUnlocked);
       unlockSticker(`${p1.id}_fan`, newlyUnlocked);
+
+      if (state.mode === 'tour') {
+        if (state.tourIndex < DATA.TOURNAMENT.length - 1) {
+          state.tourIndex += 1;
+          showNextTour = true;
+        } else {
+          unlockSticker('boss_slayer', newlyUnlocked);
+          unlockSticker('tour_cup', newlyUnlocked);
+        }
+      }
     } else if (winnerIndex === 1) {
       state.winnerId = p2.id;
+      state.winnerSkin = 'classic';
       if (isTwoPlayer) {
         earnedStars = 3;
         state.save.wins += 1;
         el.resultCrown.textContent = '👑';
-        el.resultTitle.textContent = 'KEREN BANGET!';
-        el.resultSubtitle.textContent = `P2 (${p2.name}) MENANG!`;
+        el.resultTitle.textContent = t('winP2');
+        el.resultSubtitle.textContent = `P2 (${p2.name}) WIN!`;
         SOUND.play('win');
         unlockSticker('first_win', newlyUnlocked);
         unlockSticker(`${p2.id}_fan`, newlyUnlocked);
       } else {
         earnedStars = 1;
         el.resultCrown.textContent = '💪';
-        el.resultTitle.textContent = 'HAMPIR MENANG!';
-        el.resultSubtitle.textContent = `${p2.name} Menang Kali Ini — Ayo Coba Lagi!`;
+        el.resultTitle.textContent = t('lose');
+        el.resultSubtitle.textContent = `${p2.name} — ${state.lang === 'en' ? 'Try again!' : 'Ayo coba lagi!'}`;
         SOUND.play('encourage');
       }
     } else {
       state.winnerId = p1.id;
+      state.winnerSkin = state.p1Skin;
       earnedStars = 2;
       el.resultCrown.textContent = '🎉';
-      el.resultTitle.textContent = 'SERI SERU!';
-      el.resultSubtitle.textContent = 'Keduanya Sama Kuat!';
+      el.resultTitle.textContent = t('draw');
+      el.resultSubtitle.textContent = `${p1.name} = ${p2.name}`;
       SOUND.play('win');
     }
 
-    if (usedSuperP1 || (isTwoPlayer && usedSuperP2)) {
-      unlockSticker('super_hero', newlyUnlocked);
-    }
-    if (isTwoPlayer) {
-      unlockSticker('two_player', newlyUnlocked);
-    }
+    if (usedSuperP1 || (isTwoPlayer && usedSuperP2)) unlockSticker('super_hero', newlyUnlocked);
+    if (isTwoPlayer) unlockSticker('two_player', newlyUnlocked);
+    if ((maxComboP1 || 0) >= 4) unlockSticker('combo_master', newlyUnlocked);
 
     state.save.stars += earnedStars;
-    if (state.save.stars >= 15) {
-      unlockSticker('champion', newlyUnlocked);
-    }
+    if (state.save.stars >= 10) unlockSticker('skin_gold', newlyUnlocked);
+    if (state.save.stars >= 15) unlockSticker('champion', newlyUnlocked);
     writeSave(state.save);
     updateSoundUI();
+    renderSkinGrid();
 
-    el.resultStars.innerHTML = `${'⭐'.repeat(earnedStars)} <span>+${earnedStars} Bintang!</span>`;
+    el.btnNextTour.classList.toggle('hidden', !showNextTour);
+    el.btnRematch.classList.toggle('hidden', showNextTour);
+
+    el.resultStars.innerHTML = `${'⭐'.repeat(Math.min(5, earnedStars))} <span>+${earnedStars} ${t('stars')}!</span>`;
 
     if (newlyUnlocked.length > 0) {
       const first = newlyUnlocked[0];
@@ -512,7 +689,34 @@
   }
 
   function closeAllModals() {
-    [el.modalResult, el.modalPause, el.modalAlbum, el.modalControls].forEach(closeModal);
+    [el.modalResult, el.modalPause, el.modalAlbum, el.modalControls, el.modalTour, el.modalParentGate, el.modalSettings].forEach(closeModal);
+  }
+
+  function openParentGate() {
+    const a = 3 + Math.floor(Math.random() * 5);
+    const b = 2 + Math.floor(Math.random() * 4);
+    const ans = a + b;
+    el.gateQuestion.textContent = state.lang === 'en' ? `What is ${a} + ${b} = ?` : `Berapa ${a} + ${b} = ?`;
+    el.gateOptions.innerHTML = '';
+    const opts = [ans, ans + 2, Math.max(1, ans - 1)].sort(() => Math.random() - 0.5);
+    opts.forEach((n) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-candy btn-blue btn-sm';
+      btn.innerHTML = `<span class="btn-gloss"></span><span class="btn-label">${n}</span>`;
+      btn.addEventListener('click', () => {
+        if (n === ans) {
+          SOUND.play('select');
+          closeModal(el.modalParentGate);
+          openModal(el.modalSettings);
+        } else {
+          SOUND.play('click');
+          closeModal(el.modalParentGate);
+        }
+      });
+      el.gateOptions.appendChild(btn);
+    });
+    openModal(el.modalParentGate);
   }
 
   // ==================== EVENT LISTENERS ====================
@@ -615,14 +819,55 @@
     });
   });
 
+  el.btnLang.addEventListener('click', () => {
+    SOUND.play('click');
+    state.lang = state.lang === 'id' ? 'en' : 'id';
+    state.save.lang = state.lang;
+    writeSave(state.save);
+    applyLanguage();
+  });
+
+  el.btnSettings.addEventListener('click', () => {
+    SOUND.play('click');
+    openParentGate();
+  });
+
+  el.masterVolSlider.addEventListener('input', () => {
+    SOUND.unlock();
+    SOUND.setMasterVolume(Number(el.masterVolSlider.value) / 100);
+  });
+
+  el.btnResetProgress.addEventListener('click', () => {
+    SOUND.play('click');
+    state.save = { stars: 0, wins: 0, stickers: [], lang: state.lang, skin: 'classic' };
+    state.p1Skin = 'classic';
+    writeSave(state.save);
+    updateSoundUI();
+    renderSkinGrid();
+    closeModal(el.modalSettings);
+  });
+
+  el.btnNextTour.addEventListener('click', () => {
+    SOUND.play('click');
+    closeAllModals();
+    openTournamentLadder();
+  });
+
+  el.btnTourFight.addEventListener('click', () => {
+    SOUND.play('fight');
+    startBattle();
+  });
+
   // Title mode & difficulty
-  [el.mode1P, el.mode2P].forEach((btn) => {
+  [el.mode1P, el.modeTour, el.mode2P].forEach((btn) => {
     btn.addEventListener('click', () => {
       SOUND.play('click');
-      state.isTwoPlayer = btn.dataset.mode === '2p';
-      el.mode1P.classList.toggle('active', !state.isTwoPlayer);
-      el.mode2P.classList.toggle('active', state.isTwoPlayer);
-      el.difficultyBar.classList.toggle('is-hidden', state.isTwoPlayer);
+      state.mode = btn.dataset.mode;
+      state.isTwoPlayer = state.mode === '2p';
+      el.mode1P.classList.toggle('active', state.mode === '1p');
+      el.modeTour.classList.toggle('active', state.mode === 'tour');
+      el.mode2P.classList.toggle('active', state.mode === '2p');
+      el.difficultyBar.classList.toggle('is-hidden', state.mode !== '1p');
     });
   });
 
@@ -658,8 +903,14 @@
   });
 
   el.btnStartBattle.addEventListener('click', () => {
-    SOUND.play('fight');
-    startBattle();
+    if (state.mode === 'tour') {
+      SOUND.play('select');
+      prepareTournament();
+      openTournamentLadder();
+    } else {
+      SOUND.play('fight');
+      startBattle();
+    }
   });
 
   // Pause & Result buttons
@@ -892,9 +1143,8 @@
   window.addEventListener('resize', () => engine.resize());
 
   // Initialize UI & main animation loop
-  buildFighterAndStageGrids();
+  applyLanguage();
   updateSoundUI();
-  renderSelectUI();
 
   let lastTs = performance.now();
   function loop(ts) {
@@ -905,12 +1155,12 @@
     engine.render();
 
     if (state.screen === 'select') {
-      R.drawPreviewFighter(el.previewP1, state.p1Id, engine.time, 'happy');
-      R.drawPreviewFighter(el.previewP2, state.p2Id, engine.time + 1.2, 'happy');
+      R.drawPreviewFighter(el.previewP1, state.p1Id, engine.time, 'happy', state.p1Skin);
+      R.drawPreviewFighter(el.previewP2, state.p2Id, engine.time + 1.2, 'happy', 'classic');
     }
 
     if (el.modalResult.classList.contains('open')) {
-      R.drawPreviewFighter(el.resultCanvas, state.winnerId, engine.time, 'win');
+      R.drawPreviewFighter(el.resultCanvas, state.winnerId, engine.time, 'win', state.winnerSkin);
     }
 
     requestAnimationFrame(loop);

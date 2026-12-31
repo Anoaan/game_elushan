@@ -429,6 +429,181 @@ html, body {
   flex-wrap: wrap;
 }
 
+.lang-pill {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  min-width: 48px;
+}
+
+.skin-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.skin-grid {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.skin-chip {
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 2.5px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  box-shadow: 0 3px 0 var(--ink);
+  cursor: pointer;
+}
+
+.skin-chip.active {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  color: #542800;
+  box-shadow: 0 0 0 3px #1e2749, 0 4px 0 var(--ink);
+}
+
+.skin-chip.locked {
+  background: #e2e8f0;
+  color: #64748b;
+  opacity: 0.82;
+}
+
+/* Live Combo Counter */
+.combo-badge {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  top: 28%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(250, 204, 21, 0.95), rgba(239, 68, 68, 0.95));
+  border: 3.5px solid var(--ink);
+  box-shadow: 0 5px 0 var(--ink), 0 0 18px rgba(250, 204, 21, 0.65);
+  color: #fff;
+  font-family: var(--font-display);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.5) rotate(-8deg);
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: 14;
+}
+
+.combo-badge.show {
+  opacity: 1;
+  transform: scale(1) rotate(-6deg);
+}
+
+.combo-num {
+  font-size: 2rem;
+  line-height: 0.9;
+  -webkit-text-stroke: 1.5px var(--ink);
+}
+
+.combo-txt {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+/* Tournament Ladder */
+.tour-card {
+  width: min(580px, 100%);
+}
+
+.tour-ladder {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tour-step {
+  padding: 10px 6px;
+  border-radius: 18px;
+  border: 3px solid var(--ink);
+  background: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+}
+
+.tour-step.done {
+  background: linear-gradient(180deg, #dcfce7, #86efac);
+}
+
+.tour-step.current {
+  background: linear-gradient(180deg, #fef08a, #fbbf24);
+  box-shadow: 0 0 0 3px #1e2749, 0 5px 0 var(--ink);
+  transform: translateY(-3px);
+}
+
+.tour-step.boss {
+  background: linear-gradient(180deg, #fecdd3, #fb7185);
+}
+
+.tour-step-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 2.5px solid var(--ink);
+}
+
+.tour-step-lbl {
+  font-size: 0.74rem;
+}
+
+.tour-step-name {
+  font-size: 0.88rem;
+}
+
+/* Parent Gate & Settings */
+.gate-question {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  margin: 10px 0 14px;
+}
+
+.gate-options {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #f1f5f9;
+  border: 2.5px solid var(--ink);
+  font-family: var(--font-display);
+}
+
+.privacy-link {
+  text-decoration: none;
+}
+
 .btn-install-pill {
   background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
   color: #542800;
@@ -1737,6 +1912,9 @@ kbd {
 
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 720px) {
+  .tour-ladder {
+    grid-template-columns: repeat(2, 1fr);
+  }
   .fighter-grid {
     grid-template-columns: repeat(2, 1fr);
   }

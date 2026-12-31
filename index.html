@@ -27,6 +27,7 @@
 
     <!-- Corner Utility Buttons (persistent on menu/select) -->
     <div id="menuUtilities" class="corner-utils">
+      <button id="btnLang" class="icon-pill lang-pill" title="Bahasa / Language" aria-label="Bahasa">ID</button>
       <button id="btnFullscreen" class="icon-pill" title="Layar Penuh & Miring" aria-label="Layar Penuh">
         <span class="icon-svg" id="fsIcon"></span>
       </button>
@@ -36,6 +37,7 @@
       <button id="btnMusic" class="icon-pill" title="Musik" aria-label="Musik">
         <span class="icon-svg" id="musicIcon"></span>
       </button>
+      <button id="btnSettings" class="icon-pill" title="Pengaturan Orang Tua" aria-label="Pengaturan">⚙️</button>
       <button id="btnAlbum" class="icon-pill icon-pill-gold" title="Album Stiker" aria-label="Album Stiker">
         <span class="icon-svg" id="trophyIcon"></span>
         <span id="totalStarsBadge" class="star-count-pill">0</span>
@@ -69,15 +71,19 @@
           <div class="logo-tagline">Duel Jagoan Cilik</div>
         </div>
 
-        <!-- Mode Toggle -->
+        <!-- Mode Toggle (Quick Duel / Tournament / 2P) -->
         <div class="mode-toggle" role="group" aria-label="Mode Permainan">
           <button id="mode1P" class="mode-btn active" data-mode="1p">
-            <span class="mode-emoji">🤖</span>
-            <span>1 Pemain</span>
+            <span class="mode-emoji">⚡</span>
+            <span id="lblMode1P">Duel Cepat</span>
+          </button>
+          <button id="modeTour" class="mode-btn" data-mode="tour">
+            <span class="mode-emoji">🏆</span>
+            <span id="lblModeTour">Turnamen</span>
           </button>
           <button id="mode2P" class="mode-btn" data-mode="2p">
             <span class="mode-emoji">👫</span>
-            <span>Berdua</span>
+            <span id="lblMode2P">Berdua</span>
           </button>
         </div>
 
@@ -136,9 +142,15 @@
         <!-- 4 Fighter Cards -->
         <div id="fighterGrid" class="fighter-grid" role="list"></div>
 
-        <!-- 3 Arena Thumbnails -->
-        <div class="arena-row">
-          <div class="arena-label">ARENA:</div>
+        <!-- Hero Skin Selector -->
+        <div class="skin-row">
+          <div class="arena-label" id="lblSkin">KOSTUM:</div>
+          <div id="skinGrid" class="skin-grid"></div>
+        </div>
+
+        <!-- Arena Thumbnails -->
+        <div class="arena-row" id="arenaRow">
+          <div class="arena-label" id="lblArena">ARENA:</div>
           <div id="stageGrid" class="stage-grid"></div>
         </div>
 
@@ -233,6 +245,12 @@
       <!-- Big Center Countdown / KO Callout -->
       <div id="calloutBanner" class="callout-banner" aria-live="polite"></div>
 
+      <!-- Live Combo Counter -->
+      <div id="comboBadge" class="combo-badge" aria-live="polite">
+        <span id="comboNum" class="combo-num">0</span>
+        <span class="combo-txt">HIT!</span>
+      </div>
+
       <!-- Compact Desktop Key Hints -->
       <div id="keyHints" class="key-hints">
         <div class="key-hint-group hint-p1">
@@ -324,6 +342,10 @@
         <div class="result-stars" id="resultStars"></div>
         <div id="resultUnlock" class="result-unlock hidden"></div>
         <div class="result-actions">
+          <button id="btnNextTour" class="btn-candy btn-play btn-sm hidden">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">🏆 LANJUT BABAK</span>
+          </button>
           <button id="btnRematch" class="btn-candy btn-battle btn-sm">
             <span class="btn-gloss"></span>
             <span class="btn-label">🔄 MAIN LAGI</span>
@@ -377,6 +399,57 @@
           <span>🏅 Menang: <strong id="albumWins">0</strong></span>
         </div>
         <div id="stickerGrid" class="sticker-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: TOURNAMENT LADDER ==================== -->
+    <div id="modalTour" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Bagan Turnamen">
+      <div class="modal-card tour-card">
+        <div class="modal-header-row">
+          <h2 class="modal-title" id="tourTitle">🏆 TURNAMEN ARENA</h2>
+          <button class="modal-close" data-close="modalTour" aria-label="Tutup">✕</button>
+        </div>
+        <div id="tourLadder" class="tour-ladder"></div>
+        <button id="btnTourFight" class="btn-candy btn-battle btn-sm">
+          <span class="btn-gloss"></span>
+          <span class="btn-label">⚡ MULAI BABAK!</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: PARENT GATE ==================== -->
+    <div id="modalParentGate" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Gerbang Orang Tua">
+      <div class="modal-card compact-card">
+        <div class="modal-header-row">
+          <h2 class="modal-title">🔒 KHUSUS ORANG TUA</h2>
+          <button class="modal-close" data-close="modalParentGate" aria-label="Tutup">✕</button>
+        </div>
+        <p class="gate-question" id="gateQuestion">Berapa 3 + 4 = ?</p>
+        <div class="gate-options" id="gateOptions"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: SETTINGS (Unlocked via Parent Gate) ==================== -->
+    <div id="modalSettings" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Pengaturan">
+      <div class="modal-card compact-card">
+        <div class="modal-header-row">
+          <h2 class="modal-title">⚙️ PENGATURAN</h2>
+          <button class="modal-close" data-close="modalSettings" aria-label="Tutup">✕</button>
+        </div>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>🔊 Volume Utama</span>
+            <input id="masterVolSlider" type="range" min="0" max="100" value="95" />
+          </label>
+          <a href="privacy.html" target="_blank" rel="noopener" class="btn-candy btn-blue btn-sm privacy-link">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">📄 Privacy Policy</span>
+          </a>
+          <button id="btnResetProgress" class="btn-candy btn-coral btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">🗑️ Reset Progres</span>
+          </button>
+        </div>
       </div>
     </div>
 

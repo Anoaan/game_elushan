@@ -22,6 +22,15 @@ class BattleEngine {
 
     this.p1Id = 'kai';
     this.p2Id = 'zed';
+    this.p1Skin = 'classic';
+    this.p2Skin = 'classic';
+    this.p2MaxHp = this.maxFighterHp;
+    this.p2Scale = this.fighterScale;
+    this.isBossMatch = false;
+    this.lang = 'id';
+    this.hitComboP1 = 0;
+    this.hitComboTimerP1 = 0;
+    this.maxComboP1 = 0;
     this.roundNumber = 1;
     this.p1Wins = 0;
     this.p2Wins = 0;
@@ -74,8 +83,9 @@ class BattleEngine {
     return window.ELUSHAN_DATA.STAGES.find((s) => s.id === id) || window.ELUSHAN_DATA.STAGES[0];
   }
 
-  createFighter(id, x, facing, playerIndex) {
+  createFighter(id, x, facing, playerIndex, opts = {}) {
     const def = this.getFighterDef(id);
+    const maxHp = opts.maxHp || this.maxFighterHp;
     return {
       def,
       playerIndex,
@@ -86,10 +96,12 @@ class BattleEngine {
       vy: 0,
       facing,
       onGround: true,
-      hp: this.maxFighterHp,
-      maxHp: this.maxFighterHp,
+      hp: maxHp,
+      maxHp,
       super: 20,
-      drawScale: this.fighterScale,
+      drawScale: opts.drawScale || this.fighterScale,
+      skinId: opts.skinId || 'classic',
+      isBoss: !!opts.isBoss,
       state: 'idle',
       moveKind: 'idle',
       comboStep: 0,
@@ -163,12 +175,21 @@ class BattleEngine {
     this.initAmbient();
   }
 
-  startMatch({ p1Id, p2Id, stageId, isTwoPlayer, diffId }) {
+  startMatch({ p1Id, p2Id, stageId, isTwoPlayer, diffId, p1Skin, p2Skin, p2Hp, p2Scale, isBoss, lang }) {
     this.stage = this.getStageDef(stageId);
     this.isTwoPlayer = !!isTwoPlayer;
     this.difficulty = window.ELUSHAN_DATA.DIFFICULTIES[diffId] || window.ELUSHAN_DATA.DIFFICULTIES.ceria;
     this.p1Id = p1Id;
     this.p2Id = p2Id;
+    this.p1Skin = p1Skin || 'classic';
+    this.p2Skin = p2Skin || 'classic';
+    this.p2MaxHp = p2Hp || this.maxFighterHp;
+    this.p2Scale = p2Scale || this.fighterScale;
+    this.isBossMatch = !!isBoss;
+    this.lang = lang || 'id';
+    this.hitComboP1 = 0;
+    this.hitComboTimerP1 = 0;
+    this.maxComboP1 = 0;
     this.roundNumber = 1;
     this.p1Wins = 0;
     this.p2Wins = 0;
@@ -181,8 +202,18 @@ class BattleEngine {
 
   startRound(roundNum, keepSuperP1 = 20, keepSuperP2 = 20) {
     this.roundNumber = roundNum;
-    const f1 = this.createFighter(this.p1Id, 345, 1, 0);
-    const f2 = this.createFighter(this.p2Id, 935, -1, 1);
+    const f1 = this.createFighter(this.p1Id, 345, 1, 0, {
+      maxHp: this.maxFighterHp,
+      drawScale: this.fighterScale,
+      skinId: this.p1Skin,
+      isBoss: false
+    });
+    const f2 = this.createFighter(this.p2Id, 935, -1, 1, {
+      maxHp: this.p2MaxHp,
+      drawScale: this.p2Scale,
+      skinId: this.p2Skin,
+      isBoss: this.isBossMatch
+    });
     f1.super = Math.min(45, keepSuperP1);
     f2.super = Math.min(45, keepSuperP2);
     this.fighters = [f1, f2];
@@ -197,13 +228,17 @@ class BattleEngine {
     this.shake = 0;
     this.superDim = 0;
     this.superFocus = null;
+    this.hitComboP1 = 0;
+    this.hitComboTimerP1 = 0;
 
     this.mode = 'countdown';
     this.countdownVal = 4;
     this.countdownTimer = 0.85;
 
-    this.hooks.onCallout?.(`RONDE ${roundNum}`);
-    window.soundEngine?.play('countdown');
+    const dict = window.ELUSHAN_DATA.I18N[this.lang] || window.ELUSHAN_DATA.I18N.id;
+    const intro = (roundNum === 1 && this.isBossMatch) ? dict.bossBanner : `${dict.round} ${roundNum}`;
+    this.hooks.onCallout?.(intro);
+    window.soundEngine?.play(this.isBossMatch && roundNum === 1 ? 'superStart' : 'countdown');
     this.hooks.onHudUpdate?.(this.getHudSnapshot());
   }
 
@@ -594,6 +629,11 @@ class BattleEngine {
     if (this.mode === 'fighting') {
       if (!isSuper) attacker.super = Math.min(100, attacker.super + (isHeavy ? 18 : 11));
       defender.super = Math.min(100, defender.super + (isHeavy ? 14 : 9));
+      if (attacker.playerIndex === 0) {
+        this.hitComboP1 += 1;
+        this.hitComboTimerP1 = 2.0;
+        if (this.hitComboP1 > this.maxComboP1) this.maxComboP1 = this.hitComboP1;
+      }
     }
 
     const fx = opts.hitX ?? (attacker.x + defender.x) / 2;
@@ -962,6 +1002,10 @@ class BattleEngine {
     this.shakeX *= Math.pow(0.004, dt);
     this.shakeY *= Math.pow(0.004, dt);
     if (this.superDim > 0) this.superDim = Math.max(0, this.superDim - dt * 1.15);
+    if (this.hitComboTimerP1 > 0) {
+      this.hitComboTimerP1 -= dt;
+      if (this.hitComboTimerP1 <= 0) this.hitComboP1 = 0;
+    }
 
     for (const a of this.ambient) {
       a.x += a.vx * dt;
@@ -991,7 +1035,8 @@ class BattleEngine {
           window.soundEngine?.play('countdown');
         } else if (this.countdownVal === 0) {
           this.countdownTimer = 0.58;
-          this.hooks.onCallout?.('MULAI!');
+          const dict = window.ELUSHAN_DATA.I18N[this.lang] || window.ELUSHAN_DATA.I18N.id;
+          this.hooks.onCallout?.(dict.start);
           window.soundEngine?.play('fight');
         } else {
           this.mode = 'fighting';
@@ -1054,6 +1099,8 @@ class BattleEngine {
           p1: p1.def,
           p2: p2.def,
           isTwoPlayer: this.isTwoPlayer,
+          isBossMatch: this.isBossMatch,
+          maxComboP1: this.maxComboP1,
           usedSuperP1: this.usedSuperP1,
           usedSuperP2: this.usedSuperP2
         });
@@ -1203,7 +1250,8 @@ class BattleEngine {
       p1S1Cd: p1 ? p1.skill1Cd : 0,
       p1S2Cd: p1 ? p1.skill2Cd : 0,
       p1S1Max: p1 ? p1.def.stats.skill1Cd : 2.2,
-      p1S2Max: p1 ? p1.def.stats.skill2Cd : 4.0
+      p1S2Max: p1 ? p1.def.stats.skill2Cd : 4.0,
+      p1Combo: this.hitComboP1
     };
   }
 

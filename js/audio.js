@@ -45,6 +45,14 @@ class SoundEngine {
     }
   }
 
+  setMasterVolume(val) {
+    const v = Math.max(0, Math.min(1, Number(val)));
+    this.masterVol = v;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    }
+  }
+
   setSfxEnabled(val) {
     this.sfxEnabled = val;
     if (this.sfxBus && this.ctx) {

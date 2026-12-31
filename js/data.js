@@ -219,6 +219,7 @@ window.ELUSHAN_DATA = {
     {
       id: 'dojo',
       name: 'Dojo Awan',
+      nameEn: 'Cloud Dojo',
       bgImage: 'assets/bg-dojo.jpg',
       skyTop: '#FDA4AF',
       skyBottom: '#FEF3C7',
@@ -227,8 +228,113 @@ window.ELUSHAN_DATA = {
       floorTrim: '#FDE68A',
       ambient: 'sakura',
       ambientColors: ['#FBCFE8', '#F9A8D4', '#FFF1F2']
+    },
+    {
+      id: 'stadium',
+      name: 'Stadion Bintang',
+      nameEn: 'Starlight Arena',
+      bgImage: '',
+      skyTop: '#1E1B4B',
+      skyBottom: '#4C1D95',
+      groundTop: '#3B82F6',
+      groundBottom: '#1E3A8A',
+      floorTrim: '#FACC15',
+      ambient: 'sparkles',
+      ambientColors: ['#FDE047', '#38BDF8', '#F472B6', '#FFFFFF']
     }
   ],
+
+  SKINS: [
+    { id: 'classic', labelId: 'Klasik', labelEn: 'Classic', cost: 0, filter: 'none', aura: null },
+    { id: 'gold', labelId: 'Emas', labelEn: 'Gold', cost: 10, filter: 'sepia(0.85) saturate(2.3) hue-rotate(-8deg) brightness(1.08)', aura: '#FACC15' },
+    { id: 'neon', labelId: 'Neon', labelEn: 'Neon', cost: 20, filter: 'hue-rotate(155deg) saturate(1.85) brightness(1.06)', aura: '#38BDF8' }
+  ],
+
+  TOURNAMENT: [
+    { stage: 'dino', titleId: 'Babak 1', titleEn: 'Match 1', isBoss: false, diff: 'santai', hp: 180, scale: 1.54, skin: 'classic' },
+    { stage: 'city', titleId: 'Babak 2', titleEn: 'Match 2', isBoss: false, diff: 'ceria', hp: 200, scale: 1.54, skin: 'neon' },
+    { stage: 'dojo', titleId: 'Semi Final', titleEn: 'Semi Final', isBoss: false, diff: 'ceria', hp: 220, scale: 1.58, skin: 'gold' },
+    { stage: 'stadium', titleId: 'FINAL BOSS', titleEn: 'FINAL BOSS', isBoss: true, diff: 'jagoan', hp: 280, scale: 1.78, skin: 'gold' }
+  ],
+
+  I18N: {
+    id: {
+      tagline: 'Duel Jagoan Cilik',
+      mode1p: 'Duel Cepat',
+      modeTour: 'Turnamen',
+      mode2p: 'Berdua',
+      diffSantai: 'Santai',
+      diffCeria: 'Ceria',
+      diffJagoan: 'Jagoan',
+      play: 'MAIN!',
+      howToPlay: 'Cara Main',
+      installApp: 'Pasang App',
+      settings: 'Pengaturan',
+      pickHero: 'PILIH JAGOANMU!',
+      pickHintP1: 'Ketuk kartu untuk memilih Jagoan P1',
+      pickHintP2: 'Ketuk kartu untuk memilih Lawan',
+      pickHintTour: 'Pilih Jagoan untuk Turnamen 4 Babak!',
+      arena: 'ARENA:',
+      skin: 'KOSTUM:',
+      fightBtn: 'BERTARUNG!',
+      round: 'RONDE',
+      start: 'MULAI!',
+      winBig: 'HEBAT SEKALI!',
+      winP2: 'KEREN BANGET!',
+      winTour: 'JUARA TURNAMEN!',
+      lose: 'HAMPIR MENANG!',
+      draw: 'SERI SERU!',
+      rematch: 'MAIN LAGI',
+      nextMatch: 'LANJUT BABAK',
+      changeHero: 'GANTI',
+      menu: 'MENU',
+      album: 'ALBUM STIKER',
+      stars: 'Bintang',
+      wins: 'Menang',
+      paused: 'ISTIRAHAT',
+      resume: 'LANJUT',
+      restart: 'ULANGI',
+      bossBanner: 'FINAL BOSS!'
+    },
+    en: {
+      tagline: 'Little Heroes Duel',
+      mode1p: 'Quick Duel',
+      modeTour: 'Tournament',
+      mode2p: '2 Players',
+      diffSantai: 'Easy',
+      diffCeria: 'Fun',
+      diffJagoan: 'Pro',
+      play: 'PLAY!',
+      howToPlay: 'Controls',
+      installApp: 'Install App',
+      settings: 'Settings',
+      pickHero: 'CHOOSE YOUR HERO!',
+      pickHintP1: 'Tap a card to pick Hero P1',
+      pickHintP2: 'Tap a card to pick Rival',
+      pickHintTour: 'Pick your Hero for the 4-Stage Cup!',
+      arena: 'ARENA:',
+      skin: 'SKIN:',
+      fightBtn: 'FIGHT!',
+      round: 'ROUND',
+      start: 'FIGHT!',
+      winBig: 'AWESOME WIN!',
+      winP2: 'GREAT JOB!',
+      winTour: 'CHAMPION!',
+      lose: 'SO CLOSE!',
+      draw: 'FUN DRAW!',
+      rematch: 'REMATCH',
+      nextMatch: 'NEXT MATCH',
+      changeHero: 'HEROES',
+      menu: 'MENU',
+      album: 'STICKER ALBUM',
+      stars: 'Stars',
+      wins: 'Wins',
+      paused: 'PAUSED',
+      resume: 'RESUME',
+      restart: 'RESTART',
+      bossBanner: 'FINAL BOSS!'
+    }
+  },
 
   DIFFICULTIES: {
     santai: {
@@ -277,6 +383,10 @@ window.ELUSHAN_DATA = {
     { id: 'hana_fan', icon: '🌸', name: 'Ninja Angin', desc: 'Menang pakai HANA' },
     { id: 'bima_fan', icon: '🛡️', name: 'Pendekar Emas', desc: 'Menang pakai BIMA' },
     { id: 'two_player', icon: '🤝', name: 'Main Bareng', desc: 'Selesaikan mode 2P' },
-    { id: 'champion', icon: '👑', name: 'Juara Arena', desc: 'Kumpulkan 15 Bintang' }
+    { id: 'combo_master', icon: '💥', name: 'Raja Kombo', desc: 'Rangkai 4× Kombo!' },
+    { id: 'skin_gold', icon: '✨', name: 'Kostum Emas', desc: 'Kumpulkan 10 Bintang' },
+    { id: 'champion', icon: '👑', name: 'Juara Arena', desc: 'Kumpulkan 15 Bintang' },
+    { id: 'boss_slayer', icon: '🐲', name: 'Penakluk Boss', desc: 'Kalahkan Final Boss!' },
+    { id: 'tour_cup', icon: '🏆', name: 'Piala Turnamen', desc: 'Juara Turnamen!' }
   ]
 };
