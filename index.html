@@ -453,6 +453,49 @@
       </div>
     </div>
 
+    <!-- ==================== MODAL: ONLINE 2P ROOM CODE ==================== -->
+    <div id="modalOnline" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Main Berdua Online">
+      <div class="modal-card online-card">
+        <div class="modal-header-row">
+          <h2 class="modal-title">🌐 MODE BERDUA (2P)</h2>
+          <button class="modal-close" data-close="modalOnline" aria-label="Tutup">✕</button>
+        </div>
+
+        <div class="online-choices" id="onlineChoices">
+          <button id="btnHostRoom" class="btn-candy btn-play btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">🏠 BUAT ROOM (2 HP)</span>
+          </button>
+
+          <div class="join-box">
+            <input id="inputRoomCode" class="room-input" type="tel" maxlength="4" inputmode="numeric" placeholder="KODE 4 ANGKA" aria-label="Kode Room 4 angka" />
+            <button id="btnJoinRoom" class="btn-candy btn-blue btn-sm">
+              <span class="btn-gloss"></span>
+              <span class="btn-label">🔗 GABUNG</span>
+            </button>
+          </div>
+
+          <button id="btnLocal2P" class="btn-candy btn-purple btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">⌨️ 1 Perangkat (Keyboard)</span>
+          </button>
+        </div>
+
+        <div id="onlineWaiting" class="online-waiting hidden">
+          <div class="room-code-label">KODE ROOM:</div>
+          <div class="room-code-display" id="roomCodeDisplay">----</div>
+          <button id="btnCopyRoom" class="btn-ghost-pill copy-pill">📋 Salin Kode</button>
+          <div class="online-status" id="onlineStatus">Menunggu lawan masuk...</div>
+          <button id="btnCancelRoom" class="btn-candy btn-coral btn-sm">
+            <span class="btn-gloss"></span>
+            <span class="btn-label">✕ BATAL</span>
+          </button>
+        </div>
+
+        <div id="onlineError" class="online-error hidden"></div>
+      </div>
+    </div>
+
     <!-- ==================== MODAL: CONTROLS HELP ==================== -->
     <div id="modalControls" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Cara Bermain">
       <div class="modal-card compact-card help-card">
@@ -486,8 +529,10 @@
     </div>
   </div>
 
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="js/data.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/net.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/main.js"></script>
