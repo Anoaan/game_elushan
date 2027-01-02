@@ -27,6 +27,7 @@ class BattleEngine {
     this.p2MaxHp = this.maxFighterHp;
     this.p2Scale = this.fighterScale;
     this.isBossMatch = false;
+    this.isNetGuest = false;
     this.lang = 'id';
     this.hitComboP1 = 0;
     this.hitComboTimerP1 = 0;
@@ -175,9 +176,10 @@ class BattleEngine {
     this.initAmbient();
   }
 
-  startMatch({ p1Id, p2Id, stageId, isTwoPlayer, diffId, p1Skin, p2Skin, p2Hp, p2Scale, isBoss, lang }) {
+  startMatch({ p1Id, p2Id, stageId, isTwoPlayer, diffId, p1Skin, p2Skin, p2Hp, p2Scale, isBoss, lang, isNetGuest }) {
     this.stage = this.getStageDef(stageId);
     this.isTwoPlayer = !!isTwoPlayer;
+    this.isNetGuest = !!isNetGuest;
     this.difficulty = window.ELUSHAN_DATA.DIFFICULTIES[diffId] || window.ELUSHAN_DATA.DIFFICULTIES.ceria;
     this.p1Id = p1Id;
     this.p2Id = p2Id;
@@ -239,6 +241,10 @@ class BattleEngine {
     const intro = (roundNum === 1 && this.isBossMatch) ? dict.bossBanner : `${dict.round} ${roundNum}`;
     this.hooks.onCallout?.(intro);
     window.soundEngine?.play(this.isBossMatch && roundNum === 1 ? 'superStart' : 'countdown');
+    if (!this.isNetGuest) {
+      this.hooks.onNetEvent?.({ ev: 'callout', text: intro });
+      this.hooks.onNetEvent?.({ ev: 'sfx', name: this.isBossMatch && roundNum === 1 ? 'superStart' : 'countdown' });
+    }
     this.hooks.onHudUpdate?.(this.getHudSnapshot());
   }
 
@@ -278,6 +284,9 @@ class BattleEngine {
       scale: 0.32,
       alpha: 1
     });
+    if (!this.isNetGuest) {
+      this.hooks.onNetEvent?.({ ev: 'popup', x: Math.round(x), y: Math.round(y), text, color, size });
+    }
   }
 
   spawnBurst(x, y, colors, count = 14, speed = 360, shape = 'star') {
@@ -645,10 +654,19 @@ class BattleEngine {
     this.spawnBurst(fx, fy, attacker.def.colors.slash, isSuper ? 28 : isHeavy ? 20 : 12, isSuper ? 560 : 380, 'star');
 
     if (this.mode === 'fighting') {
-      if (isSuper) window.soundEngine?.play('superBoom');
-      else if (isHeavy || comboStep >= 3) window.soundEngine?.play('hit3');
-      else if (comboStep === 2) window.soundEngine?.play('hit2');
-      else window.soundEngine?.play('hit1');
+      if (isSuper) {
+        window.soundEngine?.play('superBoom');
+        if (!this.isNetGuest) this.hooks.onNetEvent?.({ ev: 'sfx', name: 'superBoom' });
+      } else if (isHeavy || comboStep >= 3) {
+        window.soundEngine?.play('hit3');
+        if (!this.isNetGuest) this.hooks.onNetEvent?.({ ev: 'sfx', name: 'hit3' });
+      } else if (comboStep === 2) {
+        window.soundEngine?.play('hit2');
+        if (!this.isNetGuest) this.hooks.onNetEvent?.({ ev: 'sfx', name: 'hit2' });
+      } else {
+        window.soundEngine?.play('hit1');
+        if (!this.isNetGuest) this.hooks.onNetEvent?.({ ev: 'sfx', name: 'hit1' });
+      }
 
       const word = isSuper
         ? 'BOOM!'
@@ -685,6 +703,10 @@ class BattleEngine {
 
     window.soundEngine?.play('ko');
     this.hooks.onKoFlash?.();
+    if (!this.isNetGuest) {
+      this.hooks.onNetEvent?.({ ev: 'sfx', name: 'ko' });
+      this.hooks.onNetEvent?.({ ev: 'koFlash' });
+    }
     if (loser) {
       this.spawnBurst(loser.x, loser.y - 98, ['#FFE047', '#FFFFFF', '#FF4D6D', '#4ADE80'], 36, 580, 'star');
     }
@@ -694,12 +716,14 @@ class BattleEngine {
       this.mode = 'ko';
       this.koTimer = 2.15;
       this.hooks.onCallout?.('KO!');
+      if (!this.isNetGuest) this.hooks.onNetEvent?.({ ev: 'callout', text: 'KO!' });
       this.spawnConfetti(100);
     } else {
       this.mode = 'roundOver';
       this.koTimer = 1.75;
       const winLabel = winner ? (winner.playerIndex === 0 ? 'P1!' : (this.isTwoPlayer ? 'P2!' : 'CPU!')) : 'SERI!';
       this.hooks.onCallout?.(`KO • ${winLabel}`);
+      if (!this.isNetGuest) this.hooks.onNetEvent?.({ ev: 'callout', text: `KO • ${winLabel}` });
       this.spawnConfetti(52);
     }
   }
@@ -998,6 +1022,50 @@ class BattleEngine {
     const dt = Math.min(0.05, rawDt);
     this.time += dt;
 
+    // On Net Guest device, advance ONLY visuals/camera/particles while Host drives authoritative physics!
+    if (this.isNetGuest) {
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 56);
+      this.shakeX *= Math.pow(0.004, dt);
+      this.shakeY *= Math.pow(0.004, dt);
+      if (this.superDim > 0) this.superDim = Math.max(0, this.superDim - dt * 1.15);
+      for (const a of this.ambient) {
+        a.x += a.vx * dt;
+        a.y += a.vy * dt + Math.sin(this.time * 2 + a.rot) * 14 * dt;
+        a.rot += a.vrot * dt;
+        if (a.y > this.groundY + 20) { a.y = -12; a.x = Math.random() * this.worldW; }
+        if (a.x < -20) a.x = this.worldW + 18;
+      }
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.life -= dt;
+        if (p.life <= 0) { this.particles.splice(i, 1); continue; }
+        if (p.shape === 'ring') p.size += p.expand * dt;
+        else { p.vy += (p.gravity || 0) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot = (p.rot || 0) + (p.vrot || 0) * dt; }
+        p.alpha = Math.min(1, p.life / (p.maxLife * 0.55));
+      }
+      for (let i = this.popups.length - 1; i >= 0; i--) {
+        const pop = this.popups[i];
+        pop.life -= dt;
+        if (pop.life <= 0) { this.popups.splice(i, 1); continue; }
+        pop.y += pop.vy * dt;
+        pop.vy *= Math.pow(0.22, dt);
+        pop.scale += (1 - pop.scale) * Math.min(1, dt * 18);
+        pop.alpha = Math.min(1, pop.life / 0.24);
+      }
+      const [gp1, gp2] = this.fighters;
+      if (gp1 && gp2) {
+        const midX = (gp1.x + gp2.x) * 0.5;
+        const dist = Math.abs(gp1.x - gp2.x);
+        const targetZoom = Math.max(1.03, Math.min(1.22, 1.26 - dist / 2150));
+        this.camX += (midX - this.camX) * Math.min(1, dt * 8);
+        this.camZoom += (targetZoom - this.camZoom) * Math.min(1, dt * 6);
+        const halfVisW = this.worldW / (2 * this.camZoom);
+        this.camX = Math.max(halfVisW, Math.min(this.worldW - halfVisW, this.camX));
+      }
+      this.hooks.onHudUpdate?.(this.getHudSnapshot());
+      return;
+    }
+
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 56);
     this.shakeX *= Math.pow(0.004, dt);
     this.shakeY *= Math.pow(0.004, dt);
@@ -1033,11 +1101,15 @@ class BattleEngine {
           this.countdownTimer = 0.62;
           this.hooks.onCallout?.(String(this.countdownVal));
           window.soundEngine?.play('countdown');
+          this.hooks.onNetEvent?.({ ev: 'callout', text: String(this.countdownVal) });
+          this.hooks.onNetEvent?.({ ev: 'sfx', name: 'countdown' });
         } else if (this.countdownVal === 0) {
           this.countdownTimer = 0.58;
           const dict = window.ELUSHAN_DATA.I18N[this.lang] || window.ELUSHAN_DATA.I18N.id;
           this.hooks.onCallout?.(dict.start);
           window.soundEngine?.play('fight');
+          this.hooks.onNetEvent?.({ ev: 'callout', text: dict.start });
+          this.hooks.onNetEvent?.({ ev: 'sfx', name: 'fight' });
         } else {
           this.mode = 'fighting';
         }
@@ -1251,8 +1323,90 @@ class BattleEngine {
       p1S2Cd: p1 ? p1.skill2Cd : 0,
       p1S1Max: p1 ? p1.def.stats.skill1Cd : 2.2,
       p1S2Max: p1 ? p1.def.stats.skill2Cd : 4.0,
+      p2S1Cd: p2 ? p2.skill1Cd : 0,
+      p2S2Cd: p2 ? p2.skill2Cd : 0,
+      p2S1Max: p2 ? p2.def.stats.skill1Cd : 2.2,
+      p2S2Max: p2 ? p2.def.stats.skill2Cd : 4.0,
       p1Combo: this.hitComboP1
     };
+  }
+
+  getNetSnapshot() {
+    return {
+      mode: this.mode,
+      timer: this.timer,
+      round: this.roundNumber,
+      p1Wins: this.p1Wins,
+      p2Wins: this.p2Wins,
+      shake: Math.round(this.shake),
+      superDim: Number(this.superDim.toFixed(2)),
+      superFocus: this.superFocus,
+      p1Combo: this.hitComboP1,
+      fighters: this.fighters.map((f) => ({
+        x: Math.round(f.x),
+        y: Math.round(f.y),
+        vx: Math.round(f.vx),
+        vy: Math.round(f.vy),
+        facing: f.facing,
+        onGround: f.onGround,
+        hp: Math.round(f.hp),
+        maxHp: f.maxHp,
+        super: Math.round(f.super),
+        state: f.state,
+        moveKind: f.moveKind,
+        attackProgress: Number((f.attackProgress || 0).toFixed(2)),
+        hitFlash: Number((f.hitFlash || 0).toFixed(2)),
+        invulnTimer: Number((f.invulnTimer || 0).toFixed(2)),
+        scaleX: Number((f.scaleX || 1).toFixed(2)),
+        scaleY: Number((f.scaleY || 1).toFixed(2)),
+        animRot: Number((f.animRot || 0).toFixed(2)),
+        animOffsetX: Math.round(f.animOffsetX || 0),
+        animOffsetY: Math.round(f.animOffsetY || 0),
+        koRot: Number((f.koRot || 0).toFixed(2)),
+        koLiftY: Math.round(f.koLiftY || 0),
+        walkPhase: Number((f.walkPhase || 0).toFixed(2)),
+        skill1Cd: Number((f.skill1Cd || 0).toFixed(2)),
+        skill2Cd: Number((f.skill2Cd || 0).toFixed(2))
+      })),
+      projectiles: this.projectiles.map((p) => ({
+        owner: p.owner,
+        kind: p.kind,
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        vx: Math.round(p.vx),
+        vy: Math.round(p.vy),
+        radius: p.radius,
+        glow: p.glow,
+        spin: p.spin
+      })),
+      powerUps: this.powerUps.map((it) => ({
+        type: it.type,
+        x: Math.round(it.x),
+        y: Math.round(it.y),
+        seed: it.seed
+      }))
+    };
+  }
+
+  applyNetSnapshot(s) {
+    if (!s || !Array.isArray(s.fighters)) return;
+    this.mode = s.mode;
+    this.timer = s.timer;
+    this.roundNumber = s.round;
+    this.p1Wins = s.p1Wins;
+    this.p2Wins = s.p2Wins;
+    this.shake = Math.max(this.shake, s.shake || 0);
+    this.superDim = s.superDim || 0;
+    this.superFocus = s.superFocus || null;
+    this.hitComboP1 = s.p1Combo || 0;
+
+    s.fighters.forEach((nf, i) => {
+      const f = this.fighters[i];
+      if (!f) return;
+      Object.assign(f, nf);
+    });
+    this.projectiles = s.projectiles || [];
+    this.powerUps = s.powerUps || [];
   }
 
   render() {

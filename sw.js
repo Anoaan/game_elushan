@@ -1,5 +1,5 @@
 // Service Worker for Elushan Arena PWA: fast repeat loads & offline support!
-const CACHE_NAME = 'elushan-arena-v5';
+const CACHE_NAME = 'elushan-arena-v6';
 const PRECACHE = [
   './',
   './index.html',

@@ -3,6 +3,7 @@
   const DATA = window.ELUSHAN_DATA;
   const SOUND = window.soundEngine;
   const R = window.ElushanRenderer;
+  const NET = window.netManager;
   const SAVE_KEY = 'elushan_arena_save_v1';
 
   const defaultSave = {
@@ -52,6 +53,7 @@
     lang: loadedSave.lang || 'id',
     tourIndex: 0,
     tourOpponents: [],
+    netRole: null, // 'host' | 'guest' | null
     pickingSlot: 'p1', // p1 | p2
     touchVisible: window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window,
     winnerId: 'kai',
@@ -184,6 +186,19 @@
     masterVolSlider: document.getElementById('masterVolSlider'),
     btnResetProgress: document.getElementById('btnResetProgress'),
 
+    modalOnline: document.getElementById('modalOnline'),
+    onlineChoices: document.getElementById('onlineChoices'),
+    onlineWaiting: document.getElementById('onlineWaiting'),
+    onlineError: document.getElementById('onlineError'),
+    btnHostRoom: document.getElementById('btnHostRoom'),
+    btnJoinRoom: document.getElementById('btnJoinRoom'),
+    inputRoomCode: document.getElementById('inputRoomCode'),
+    roomCodeDisplay: document.getElementById('roomCodeDisplay'),
+    btnCopyRoom: document.getElementById('btnCopyRoom'),
+    onlineStatus: document.getElementById('onlineStatus'),
+    btnCancelRoom: document.getElementById('btnCancelRoom'),
+    btnLocal2P: document.getElementById('btnLocal2P'),
+
     modalPause: document.getElementById('modalPause'),
     btnResume: document.getElementById('btnResume'),
     btnPauseRestart: document.getElementById('btnPauseRestart'),
@@ -210,7 +225,12 @@
     onCallout: showCallout,
     onKoFlash: triggerKoFlash,
     onHudUpdate: updateBattleHud,
-    onMatchEnd: handleMatchEnd
+    onMatchEnd: handleMatchEnd,
+    onNetEvent: (ev) => {
+      if (state.netRole === 'host' && NET && NET.isOnline()) {
+        NET.send({ type: 'ev', ...ev });
+      }
+    }
   });
 
   function showCallout(text) {
@@ -291,7 +311,15 @@
       applyPortraitWithFallback(card.querySelector('img'), f);
       card.addEventListener('click', () => {
         SOUND.play('select');
-        if (state.mode === 'tour') {
+        if (state.netRole === 'host') {
+          state.p1Id = f.id;
+          state.pickingSlot = 'p1';
+          NET?.send({ type: 'pick', role: 'host', id: f.id, skin: state.p1Skin, stageId: state.stageId });
+        } else if (state.netRole === 'guest') {
+          state.p2Id = f.id;
+          state.pickingSlot = 'p2';
+          NET?.send({ type: 'pick', role: 'guest', id: f.id, skin: state.p1Skin });
+        } else if (state.mode === 'tour') {
           state.p1Id = f.id;
           state.pickingSlot = 'p1';
         } else if (state.pickingSlot === 'p1') {
@@ -322,8 +350,12 @@
         : `linear-gradient(180deg, ${s.skyTop}, ${s.skyBottom} 68%, ${s.groundTop})`;
       btn.innerHTML = `<span class="stage-chip-label">${stageLabel}</span>`;
       btn.addEventListener('click', () => {
+        if (state.netRole === 'guest') return;
         SOUND.play('click');
         state.stageId = s.id;
+        if (state.netRole === 'host') {
+          NET?.send({ type: 'pick', role: 'host', id: state.p1Id, skin: state.p1Skin, stageId: state.stageId });
+        }
         renderSelectUI();
       });
       el.stageGrid.appendChild(btn);
@@ -350,6 +382,12 @@
         state.p1Skin = sk.id;
         state.save.skin = sk.id;
         writeSave(state.save);
+        if (state.netRole === 'host') {
+          NET?.send({ type: 'pick', role: 'host', id: state.p1Id, skin: state.p1Skin, stageId: state.stageId });
+        } else if (state.netRole === 'guest') {
+          state.p2Skin = sk.id;
+          NET?.send({ type: 'pick', role: 'guest', id: state.p2Id, skin: state.p2Skin });
+        }
         renderSkinGrid();
       });
       el.skinGrid.appendChild(btn);
@@ -386,10 +424,17 @@
     const p1 = DATA.FIGHTERS.find((f) => f.id === state.p1Id) || DATA.FIGHTERS[0];
     const p2 = DATA.FIGHTERS.find((f) => f.id === state.p2Id) || DATA.FIGHTERS[1];
 
-    el.selectModeBadge.textContent = state.mode === 'tour'
-      ? `🏆 ${t('modeTour').toUpperCase()}`
-      : (state.isTwoPlayer ? '2P BERDUA' : '1P vs CPU');
+    el.selectModeBadge.textContent = state.netRole
+      ? `🌐 ${state.netRole.toUpperCase()} (${NET?.roomCode || ''})`
+      : (state.mode === 'tour'
+        ? `🏆 ${t('modeTour').toUpperCase()}`
+        : (state.isTwoPlayer ? '2P BERDUA' : '1P vs CPU'));
     el.badgeP2.textContent = state.isTwoPlayer ? 'P2' : 'CPU';
+
+    el.btnStartBattle.disabled = state.netRole === 'guest';
+    el.btnStartBattle.querySelector('.btn-label').textContent = state.netRole === 'guest'
+      ? '⏳ Menunggu Host...'
+      : `⚡ ${t('fightBtn')}`;
 
     el.nameP1.textContent = p1.name;
     el.skillP1.textContent = `★ ${p1.skillName}`;
@@ -460,22 +505,23 @@
     const p2Id = isTour ? (state.tourOpponents[state.tourIndex] || 'bima') : state.p2Id;
     const stageId = isTour ? tStep.stage : state.stageId;
     const diffId = isTour ? tStep.diff : state.diffId;
-    const p2Skin = isTour ? tStep.skin : 'classic';
+    const p2Skin = state.netRole ? state.p2Skin : (isTour ? tStep.skin : 'classic');
     const p2Hp = isTour ? tStep.hp : engine.maxFighterHp;
     const p2Scale = isTour ? tStep.scale : engine.fighterScale;
     const isBoss = isTour ? tStep.isBoss : false;
 
     const p1 = DATA.FIGHTERS.find((f) => f.id === state.p1Id) || DATA.FIGHTERS[0];
     const p2 = DATA.FIGHTERS.find((f) => f.id === p2Id) || DATA.FIGHTERS[1];
+    const localHero = state.netRole === 'guest' ? p2 : p1;
 
     applyPortraitWithFallback(el.hudAvatarP1, p1);
     applyPortraitWithFallback(el.hudAvatarP2, p2);
     el.hudNameP1.textContent = p1.name;
     el.hudNameP2.textContent = isBoss ? `👑 BOSS ${p2.name}` : p2.name;
     el.hudTagP2.textContent = isBoss ? 'BOSS' : (state.isTwoPlayer ? 'P2' : 'CPU');
-    el.touchS1Icon.textContent = p1.skills.s1.icon;
-    el.touchS2Icon.textContent = p1.skills.s2.icon;
-    el.touchS3Icon.textContent = p1.skills.s3.icon;
+    el.touchS1Icon.textContent = localHero.skills.s1.icon;
+    el.touchS2Icon.textContent = localHero.skills.s2.icon;
+    el.touchS3Icon.textContent = localHero.skills.s3.icon;
 
     el.hudHpFillP1.style.width = '100%';
     el.hudHpFillP2.style.width = '100%';
@@ -489,6 +535,16 @@
     updateRoundPips(0, 0);
 
     setScreen('battle');
+    if (state.netRole === 'host') {
+      NET?.send({
+        type: 'start',
+        p1Id: state.p1Id,
+        p2Id,
+        stageId,
+        p1Skin: state.p1Skin,
+        p2Skin: state.p2Skin
+      });
+    }
     engine.startMatch({
       p1Id: state.p1Id,
       p2Id,
@@ -500,7 +556,8 @@
       p2Hp,
       p2Scale,
       isBoss,
-      lang: state.lang
+      lang: state.lang,
+      isNetGuest: state.netRole === 'guest'
     });
   }
 
@@ -541,14 +598,17 @@
     el.hudSuperReadyP2.classList.toggle('show', r2);
     el.touchSuperBtn.classList.toggle('ready', r1);
 
-    // Mobile Legends radial conic-gradient cooldown & charge rings!
-    const c1 = snap.p1S1Cd || 0;
-    const c2 = snap.p1S2Cd || 0;
-    const m1 = snap.p1S1Max || 2.2;
-    const m2 = snap.p1S2Max || 4.0;
+    // Mobile Legends radial conic-gradient cooldown & charge rings (shows P2's own skills on Guest phone!)
+    const isGuest = state.netRole === 'guest';
+    const localSuper = isGuest ? (snap.p2Super || 0) : (snap.p1Super || 0);
+    const c1 = isGuest ? (snap.p2S1Cd || 0) : (snap.p1S1Cd || 0);
+    const c2 = isGuest ? (snap.p2S2Cd || 0) : (snap.p1S2Cd || 0);
+    const m1 = isGuest ? (snap.p2S1Max || 2.2) : (snap.p1S1Max || 2.2);
+    const m2 = isGuest ? (snap.p2S2Max || 4.0) : (snap.p1S2Max || 4.0);
+    el.touchSuperBtn.classList.toggle('ready', localSuper >= 100);
     const deg1 = Math.round(Math.max(0, Math.min(1, 1 - c1 / m1)) * 360);
     const deg2 = Math.round(Math.max(0, Math.min(1, 1 - c2 / m2)) * 360);
-    const deg3 = Math.round(Math.max(0, Math.min(1, (snap.p1Super || 0) / 100)) * 360);
+    const deg3 = Math.round(Math.max(0, Math.min(1, localSuper / 100)) * 360);
 
     el.touchS1Ring.style.background = `conic-gradient(#38bdf8 ${deg1}deg, rgba(15, 23, 42, 0.62) 0deg)`;
     el.touchS2Ring.style.background = `conic-gradient(#f472b6 ${deg2}deg, rgba(15, 23, 42, 0.62) 0deg)`;
@@ -579,7 +639,11 @@
     }
   }
 
-  function handleMatchEnd({ winnerIndex, p1, p2, isTwoPlayer, isBossMatch, maxComboP1, usedSuperP1, usedSuperP2 }) {
+  function handleMatchEnd(payload) {
+    if (state.netRole === 'host' && NET && NET.isOnline()) {
+      NET.send({ type: 'matchEnd', payload });
+    }
+    const { winnerIndex, p1, p2, isTwoPlayer, isBossMatch, maxComboP1, usedSuperP1, usedSuperP2 } = payload;
     const newlyUnlocked = [];
     let earnedStars = 1;
     let showNextTour = false;
@@ -608,7 +672,7 @@
       }
     } else if (winnerIndex === 1) {
       state.winnerId = p2.id;
-      state.winnerSkin = 'classic';
+      state.winnerSkin = state.p2Skin || 'classic';
       if (isTwoPlayer) {
         earnedStars = 3;
         state.save.wins += 1;
@@ -689,8 +753,136 @@
   }
 
   function closeAllModals() {
-    [el.modalResult, el.modalPause, el.modalAlbum, el.modalControls, el.modalTour, el.modalParentGate, el.modalSettings].forEach(closeModal);
+    [el.modalResult, el.modalPause, el.modalAlbum, el.modalControls, el.modalTour, el.modalParentGate, el.modalSettings, el.modalOnline].forEach(closeModal);
   }
+
+  function resetOnlineUI() {
+    el.onlineChoices.classList.remove('hidden');
+    el.onlineWaiting.classList.add('hidden');
+    el.onlineError.classList.add('hidden');
+    el.onlineError.textContent = '';
+  }
+
+  function showOnlineError(msg) {
+    el.onlineError.textContent = msg;
+    el.onlineError.classList.remove('hidden');
+  }
+
+  function leaveOnlineIfAny() {
+    if (state.netRole) {
+      NET?.disconnect();
+      state.netRole = null;
+      el.btnStartBattle.disabled = false;
+    }
+  }
+
+  if (NET) {
+    NET.on('status', ({ text }) => {
+      el.onlineChoices.classList.add('hidden');
+      el.onlineWaiting.classList.remove('hidden');
+      el.onlineError.classList.add('hidden');
+      el.onlineStatus.textContent = text;
+    });
+    NET.on('hosting', ({ code }) => {
+      el.roomCodeDisplay.textContent = code;
+      el.onlineStatus.textContent = state.lang === 'en' ? 'Waiting for friend...' : 'Menunggu lawan masuk...';
+    });
+    NET.on('error', ({ message }) => {
+      showOnlineError(message);
+      el.onlineChoices.classList.remove('hidden');
+      el.onlineWaiting.classList.add('hidden');
+    });
+    NET.on('connected', ({ role }) => {
+      SOUND.play('powerup');
+      state.netRole = role;
+      state.mode = '2p';
+      state.isTwoPlayer = true;
+      state.pickingSlot = role === 'guest' ? 'p2' : 'p1';
+      closeAllModals();
+      // Sync initial hero picks!
+      if (role === 'host') {
+        NET.send({ type: 'pick', role: 'host', id: state.p1Id, skin: state.p1Skin, stageId: state.stageId });
+      } else {
+        NET.send({ type: 'pick', role: 'guest', id: state.p2Id, skin: state.p2Skin });
+      }
+      setScreen('select');
+    });
+    NET.on('disconnected', () => {
+      const wasPlaying = state.netRole !== null;
+      leaveOnlineIfAny();
+      if (wasPlaying) {
+        closeAllModals();
+        setScreen('title');
+        showCallout(state.lang === 'en' ? 'DISCONNECTED' : 'TERPUTUS');
+      }
+    });
+    NET.on('data', (msg) => {
+      if (!msg || !msg.type) return;
+      if (msg.type === 'pick') {
+        if (msg.role === 'host') {
+          state.p1Id = msg.id;
+          state.p1Skin = msg.skin || 'classic';
+          if (msg.stageId) state.stageId = msg.stageId;
+        } else {
+          state.p2Id = msg.id;
+          state.p2Skin = msg.skin || 'classic';
+        }
+        renderSelectUI();
+      } else if (msg.type === 'start' && state.netRole === 'guest') {
+        state.p1Id = msg.p1Id;
+        state.p2Id = msg.p2Id;
+        state.stageId = msg.stageId;
+        state.p1Skin = msg.p1Skin || 'classic';
+        state.p2Skin = msg.p2Skin || 'classic';
+        startBattle();
+      } else if (msg.type === 'input' && state.netRole === 'host') {
+        Object.assign(engine.p2Input, msg.inp);
+      } else if (msg.type === 'snap' && state.netRole === 'guest') {
+        engine.applyNetSnapshot(msg.snap);
+      } else if (msg.type === 'ev' && state.netRole === 'guest') {
+        if (msg.ev === 'sfx') SOUND.play(msg.name);
+        else if (msg.ev === 'callout') showCallout(msg.text);
+        else if (msg.ev === 'koFlash') triggerKoFlash();
+        else if (msg.ev === 'popup') engine.spawnPopup(msg.x, msg.y, msg.text, msg.color, msg.size);
+      } else if (msg.type === 'matchEnd' && state.netRole === 'guest') {
+        handleMatchEnd(msg.payload);
+      }
+    });
+  }
+
+  el.btnHostRoom.addEventListener('click', () => {
+    SOUND.play('click');
+    NET?.hostRoom();
+  });
+
+  el.btnJoinRoom.addEventListener('click', () => {
+    SOUND.play('click');
+    NET?.joinRoom(el.inputRoomCode.value);
+  });
+
+  el.btnCopyRoom.addEventListener('click', () => {
+    SOUND.play('click');
+    const code = el.roomCodeDisplay.textContent;
+    if (navigator.clipboard && code && code !== '----') {
+      navigator.clipboard.writeText(code).catch(() => {});
+      el.btnCopyRoom.textContent = '✅ Tersalin!';
+      setTimeout(() => { el.btnCopyRoom.textContent = '📋 Salin Kode'; }, 1400);
+    }
+  });
+
+  el.btnCancelRoom.addEventListener('click', () => {
+    SOUND.play('click');
+    leaveOnlineIfAny();
+    resetOnlineUI();
+  });
+
+  el.btnLocal2P.addEventListener('click', () => {
+    SOUND.play('select');
+    leaveOnlineIfAny();
+    closeAllModals();
+    state.pickingSlot = 'p1';
+    setScreen('select');
+  });
 
   function openParentGate() {
     const a = 3 + Math.floor(Math.random() * 5);
@@ -868,6 +1060,12 @@
       el.modeTour.classList.toggle('active', state.mode === 'tour');
       el.mode2P.classList.toggle('active', state.mode === '2p');
       el.difficultyBar.classList.toggle('is-hidden', state.mode !== '1p');
+
+      // Immediately open Buat / Gabung Room popup when tapping "Berdua"!
+      if (state.mode === '2p' && !state.netRole) {
+        resetOnlineUI();
+        openModal(el.modalOnline);
+      }
     });
   });
 
@@ -881,12 +1079,18 @@
 
   el.btnPlay.addEventListener('click', () => {
     SOUND.play('select');
+    if (state.mode === '2p' && !state.netRole) {
+      resetOnlineUI();
+      openModal(el.modalOnline);
+      return;
+    }
     state.pickingSlot = 'p1';
     setScreen('select');
   });
 
   el.btnSelectBack.addEventListener('click', () => {
     SOUND.play('click');
+    leaveOnlineIfAny();
     setScreen('title');
   });
 
@@ -934,6 +1138,7 @@
 
   el.btnPauseRestart.addEventListener('click', () => {
     SOUND.play('click');
+    if (state.netRole === 'guest') return;
     startBattle();
   });
 
@@ -948,10 +1153,15 @@
     SOUND.play('click');
     closeAllModals();
     engine.setPaused(false);
+    leaveOnlineIfAny();
     setScreen('title');
   });
 
   el.btnRematch.addEventListener('click', () => {
+    if (state.netRole === 'guest') {
+      SOUND.play('click');
+      return;
+    }
     SOUND.play('fight');
     startBattle();
   });
@@ -965,15 +1175,46 @@
   el.btnResultHome.addEventListener('click', () => {
     SOUND.play('click');
     closeAllModals();
+    leaveOnlineIfAny();
     setScreen('title');
   });
 
   // ==================== KEYBOARD INPUT ====================
   const pressedKeys = new Set();
 
+  function sendGuestInputIfNeeded() {
+    if (state.netRole !== 'guest' || !NET || !NET.isOnline()) return;
+    const inp = {
+      left: pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') || touchState.left,
+      right: pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') || touchState.right,
+      jump: pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') || touchState.jump,
+      attack: pressedKeys.has('Space') || pressedKeys.has('KeyF') || pressedKeys.has('KeyJ') || pressedKeys.has('Enter') || touchState.attack,
+      skill1: pressedKeys.has('KeyU') || pressedKeys.has('Digit1') || touchState.skill1,
+      skill2: pressedKeys.has('KeyI') || pressedKeys.has('Digit2') || touchState.skill2,
+      super: pressedKeys.has('KeyO') || pressedKeys.has('KeyE') || pressedKeys.has('KeyK') || pressedKeys.has('Digit3') || touchState.super
+    };
+    NET.send({ type: 'input', inp });
+  }
+
   function syncKeyboardToEngine() {
+    if (state.netRole === 'guest') {
+      sendGuestInputIfNeeded();
+      return;
+    }
     const p1 = engine.p1Input;
     const p2 = engine.p2Input;
+
+    // Online Host controls ONLY P1 (touch OR keyboard) while remote Guest drives P2!
+    if (state.netRole === 'host') {
+      p1.left = pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') || touchState.left;
+      p1.right = pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') || touchState.right;
+      p1.jump = pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') || touchState.jump;
+      p1.attack = pressedKeys.has('Space') || pressedKeys.has('KeyF') || pressedKeys.has('KeyJ') || pressedKeys.has('Enter') || touchState.attack;
+      p1.skill1 = pressedKeys.has('KeyU') || pressedKeys.has('Digit1') || touchState.skill1;
+      p1.skill2 = pressedKeys.has('KeyI') || pressedKeys.has('Digit2') || touchState.skill2;
+      p1.super = pressedKeys.has('KeyO') || pressedKeys.has('KeyE') || pressedKeys.has('KeyK') || pressedKeys.has('Digit3') || touchState.super;
+      return;
+    }
 
     // In 1P mode, allow BOTH WASD and Arrow keys for effortless kid play!
     if (state.isTwoPlayer) {
@@ -1147,6 +1388,7 @@
   updateSoundUI();
 
   let lastTs = performance.now();
+  let netSnapAccum = 0;
   function loop(ts) {
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
@@ -1154,9 +1396,18 @@
     engine.update(dt);
     engine.render();
 
+    // Host broadcasts compact live state snapshot (~25 Hz) to Guest!
+    if (state.netRole === 'host' && state.screen === 'battle' && NET && NET.isOnline()) {
+      netSnapAccum += dt;
+      if (netSnapAccum >= 0.04) {
+        netSnapAccum = 0;
+        NET.send({ type: 'snap', snap: engine.getNetSnapshot() });
+      }
+    }
+
     if (state.screen === 'select') {
       R.drawPreviewFighter(el.previewP1, state.p1Id, engine.time, 'happy', state.p1Skin);
-      R.drawPreviewFighter(el.previewP2, state.p2Id, engine.time + 1.2, 'happy', 'classic');
+      R.drawPreviewFighter(el.previewP2, state.p2Id, engine.time + 1.2, 'happy', state.netRole ? state.p2Skin : 'classic');
     }
 
     if (el.modalResult.classList.contains('open')) {
